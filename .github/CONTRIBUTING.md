@@ -63,6 +63,15 @@ pre-commit install    # ruff + chequeos antes de cada commit
    make doctor   # gates anti-drift (validadores registrados, etc.)
    ```
 
+   El build completo descarga todas las fuentes (varios GB). Si tu cambio
+   toca **una sola fuente**, construye solo esa; el CI de la PR corre el
+   build completo:
+
+   ```bash
+   make build ONLY=municipios   # solo si aún no tienes data/normalized/
+   make check ONLY=rethus       # el dataset que cambiaste
+   ```
+
 3. Abre la PR contra `main` y completa la plantilla. Enlaza el issue con
    `Closes #123`.
 4. El CI corre en tu PR (la primera vez, el mantenedor tiene que aprobar que

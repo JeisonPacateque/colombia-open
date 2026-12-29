@@ -28,6 +28,23 @@ def write_dataset_catalog(entries: list[dict[str, Any]]) -> None:
     )
 
 
+def read_dataset_catalog() -> list[dict[str, Any]]:
+    """Entradas del catálogo ya escrito; vacío si todavía no existe."""
+    if not CATALOG_PATH.exists():
+        return []
+    entries: list[dict[str, Any]] = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))["datasets"]
+    return entries
+
+
+def merge_catalog_entries(
+    current: list[dict[str, Any]], updated: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Reemplaza en su lugar las entradas de `updated` y agrega al final las nuevas."""
+    merged = {entry["dataset"]: entry for entry in current}
+    merged.update({entry["dataset"]: entry for entry in updated})
+    return list(merged.values())
+
+
 def build_catalog_entry(
     *,
     spec: DatasetSpec,

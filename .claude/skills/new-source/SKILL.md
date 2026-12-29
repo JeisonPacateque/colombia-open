@@ -105,9 +105,12 @@ La landing la muestra por dataset.
 
 ### 5. Orquestador — `src/build_pipeline.py`
 
-Agrega el bloque de extracción + derive + validate + write + catalog para
-la fuente nueva, siguiendo el patrón ya escrito para `divipola`. Si el
-dominio es nuevo, importa el validador nuevo arriba junto a los demás.
+Importa el extractor y agrega un `Source` a `SOURCES`, después de las
+fuentes que necesite. `Output.references` declara contra qué dataset se
+valida cada código y `Output.derive` la función `derive_*`, si la hay. El
+validador se toma solo de `VALIDATORS`.
+
+Mientras desarrollas, `make build ONLY={dataset}` construye solo esa fuente.
 
 ### 6. Tests — `tests/{extractors,builders,validation}/test_{name}.py`
 

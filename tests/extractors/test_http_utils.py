@@ -98,3 +98,15 @@ def test_get_bytes_retries_transient_http_status(monkeypatch):
     calls = _sequence(monkeypatch, [_FakeResponse(500), _FakeResponse(200)])
     assert get_bytes("https://example.test") == b"ok"
     assert calls["n"] == 2
+
+
+def test_get_json_adds_custom_headers_without_dropping_user_agent(monkeypatch):
+    captured = {}
+
+    def _fake_get(*_args, **kwargs):
+        captured.update(kwargs["headers"])
+        return _FakeResponse(200, [])
+
+    monkeypatch.setattr(http_utils.requests, "get", _fake_get)
+    get_json("https://example.test", headers={"Accept": "application/json"})
+    assert captured == {"User-Agent": http_utils.USER_AGENT, "Accept": "application/json"}

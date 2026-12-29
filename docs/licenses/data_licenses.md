@@ -74,6 +74,7 @@ más permisiva).
 | `infraestructura_poi` | OpenStreetMap, vía Geofabrik | ODbL 1.0 | Sí — "© OpenStreetMap contributors" | Sí, bajo ODbL 1.0 (share-alike de base de datos) |
 | `educacion_saber11` | ICFES, vía datos.gov.co (`kgxf-xxbe`) | CC BY-SA 4.0 | Sí — "ICFES" | Sí, bajo CC BY-SA 4.0 |
 | `macroeconomia_trm` | Superintendencia Financiera, vía datos.gov.co (`32sa-8pi3`) | CC BY-SA 4.0 | Sí — "Superintendencia Financiera" | Sí, bajo CC BY-SA 4.0 |
+| `macroeconomia_uvr` | Banco de la República, API SDMX (`BANREP.CIE,DF_UVR`) | Sin CC explícito — aviso legal del Banco de la República (`public-api-review-terms`) | Sí — "Banco de la República" y fecha de consulta | Sí, sin alterar el contenido — ver nota abajo |
 | `calidad_aire` | IDEAM, vía datos.gov.co (`kekd-7v7h`) | CC BY-SA 4.0 | Sí — "IDEAM" | Sí, bajo CC BY-SA 4.0 |
 | `rethus` | MinSalud, vía datos.gov.co (`my8c-6xkk`) | CC BY-SA 4.0 | Sí — "Ministerio de Salud y Protección Social" | Sí, bajo CC BY-SA 4.0 (snapshot congelado a 2022-05, ver `docs/datasets/rethus.md`) |
 | `agro_eva` | UPRA (`uejq-wxrr`, 2019-2025) + MinAgricultura (`2pnw-mmge`, 2006-2018), vía datos.gov.co | CC BY-SA 4.0 (ambas) | Sí — "UPRA" y/o "Ministerio de Agricultura y Desarrollo Rural" según `serie_fuente` | Sí, bajo CC BY-SA 4.0 (misma licencia en ambas series: no hay mezcla de familias de licencia) |
@@ -91,6 +92,25 @@ pública de una entidad estatal colombiana, sin restricción de reuso
 declarada, bajo la presunción de apertura de la Ley 1712/2014 de
 Transparencia. Si el DANE publicara en el futuro una licencia explícita
 más restrictiva para este archivo, re-evaluar esta clasificación.
+
+## Nota sobre `macroeconomia_uvr` (public-api-review-terms)
+
+El [aviso legal](https://www.banrep.gov.co/es/aviso-legal) del Banco de la
+República (revisado 2026-12-29) dice que la información económica de tipo
+estadístico puede reproducirse o divulgarse libremente, y aclara que lo
+expuesto a través de SDMX se rige por esos mismos parámetros. Pone tres
+condiciones, y así se cumplen:
+
+- **No alterar el contenido**: `uvr` y `fecha` se publican tal como vienen.
+- **Indicar la fuente**: `source_name` y `source_url` en el catálogo.
+- **Mencionar la fecha de consulta**: `refreshed_at_utc` en el catálogo.
+
+No hay licencia Creative Commons. El mismo aviso prohíbe usar con fines
+comerciales o promocionales "los contenidos incluidos en el sitio web" sin
+autorización previa, y no aclara si eso alcanza a la información estadística
+que antes declara de libre reproducción. Quien vaya a darle un uso comercial
+debe confirmarlo con el Banco. La ficha `mtic-nvgq` de datos.gov.co declara
+CC BY-SA 4.0, pero es solo un enlace: no se toma como licencia de estos datos.
 
 ## Fuente permanentemente caída
 

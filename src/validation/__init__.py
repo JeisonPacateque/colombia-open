@@ -34,6 +34,7 @@ from ._educacion import validate_educacion_establecimientos as validate_educacio
 from ._educacion import validate_educacion_saber11 as validate_educacion_saber11
 from ._infraestructura import validate_infraestructura_poi as validate_infraestructura_poi
 from ._macroeconomia import validate_macroeconomia_trm as validate_macroeconomia_trm
+from ._macroeconomia import validate_macroeconomia_uvr as validate_macroeconomia_uvr
 from ._salud import validate_rethus as validate_rethus
 from ._territorio import validate_departamentos as validate_departamentos
 from ._territorio import validate_municipios as validate_municipios
@@ -59,6 +60,7 @@ VALIDATORS: dict[str, Callable[..., ValidationResult]] = {
     "infraestructura_poi": validate_infraestructura_poi,
     "educacion_saber11": validate_educacion_saber11,
     "macroeconomia_trm": validate_macroeconomia_trm,
+    "macroeconomia_uvr": validate_macroeconomia_uvr,
     "rethus": validate_rethus,
     "agro_eva": validate_agro_eva,
 }
@@ -83,6 +85,7 @@ __all__ = [
     "validate_educacion_saber11",
     "validate_infraestructura_poi",
     "validate_macroeconomia_trm",
+    "validate_macroeconomia_uvr",
     "validate_municipios",
     "validate_municipios_geometria",
     "validate_rethus",

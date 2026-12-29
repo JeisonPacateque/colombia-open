@@ -93,8 +93,13 @@ uvr.join(trm_diaria, on="fecha", how="inner")
   en Mantenimiento" (verificado el 2026-12-29). La ruta vigente es
   `/sdmx/rest/...`.
 - Hay que pedir `Accept: application/json`; sin ese header responde XML. El
-  extractor comprueba que la respuesta sea la serie en pesos antes de usarla.
+  extractor comprueba que la respuesta sea la serie en pesos, sin
+  multiplicador (`UNIT_MULT=0`), antes de usarla.
 - El host tiene protección anti-bot y puede bloquear a clientes automáticos.
-  No se ha comprobado que responda desde los runners de GitHub Actions; si los
-  bloquea, el dataset queda en `source_mode="fallback"` y no se publica.
+  No se ha comprobado que responda desde los runners de GitHub Actions. Si los
+  bloquea, el dataset queda en `source_mode="fallback"` y
+  `verify_pipeline.py --require-live` **frena el release completo**, no solo
+  este dataset; también falla el chequeo diario. El CI de un PR no usa
+  `--require-live`, así que puede quedar en verde con la fuente bloqueada:
+  hay que buscar `macroeconomia_uvr: status=ok source_mode=live` en su log.
 - En datos.gov.co, `mtic-nvgq` es solo un enlace a banrep.gov.co, no una tabla.

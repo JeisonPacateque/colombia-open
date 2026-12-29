@@ -36,6 +36,7 @@ def _payload() -> dict[str, Any]:
                 }
             ],
             "structure": {
+                "attributes": {"series": [{"id": "UNIT_MULT", "values": [{"id": "0"}]}]},
                 "dimensions": {
                     "series": [
                         {"id": "REF_AREA", "values": [{"id": "COL"}]},
@@ -53,7 +54,7 @@ def _payload() -> dict[str, Any]:
                             ],
                         }
                     ],
-                }
+                },
             },
         }
     )
@@ -85,6 +86,21 @@ def test_extract_rows_rejects_a_percentage_change_series():
     payload = _payload()
     payload["structure"]["dimensions"]["series"][3]["values"] = [{"id": "APC"}]
     with pytest.raises(ValueError, match="UNIT_MEASURE"):
+        _extract_rows(payload)
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    [
+        [{"id": "UNIT_MULT", "values": [{"id": "3"}]}],  # miles de pesos
+        [{"id": "DECIMALS", "values": [{"id": "4"}]}],  # sin UNIT_MULT
+    ],
+)
+def test_extract_rows_rejects_an_unexpected_unit_multiplier(attributes):
+    # El validador no lo notaría: toda la serie cambia de escala por igual.
+    payload = _payload()
+    payload["structure"]["attributes"]["series"] = attributes
+    with pytest.raises(ValueError, match="UNIT_MULT"):
         _extract_rows(payload)
 
 

@@ -18,7 +18,8 @@ Tres cosas que no son obvias de esta API:
   `YTDPC` y `DPC` son variaciones porcentuales. La clave de la URL
   (`COL.D.RVU.CRVU.....`) pide solo esa, y `_extract_rows()` comprueba que la
   respuesta sea de verdad esa serie: publicar una variación como si fuera el
-  valor en pesos sería un error silencioso.
+  valor en pesos sería un error silencioso. También comprueba que los valores
+  vengan en pesos y no en miles (`UNIT_MULT`).
 - **Sin `Accept: application/json` responde XML.** Los tipos SDMX con versión
   (`application/vnd.sdmx.data+json;version=1.0.0`) responden 406.
 
@@ -75,6 +76,9 @@ EXPECTED_MIN_ROWS = 9_500
 
 # Dimensiones que identifican la serie del valor en pesos dentro de DF_UVR.
 EXPECTED_SERIES = {"REF_AREA": "COL", "FREQ": "D", "MEASURE": "RVU", "UNIT_MEASURE": "CRVU"}
+# Multiplicador (potencia de 10) de los valores: 0 = pesos, 3 = miles de pesos.
+# Si cambiara, toda la serie cambiaría de escala sin ningún salto entre días.
+EXPECTED_UNIT_MULT = "0"
 
 PRIMARY_KEY = ["fecha"]
 
@@ -140,6 +144,16 @@ def _extract_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 f"serie SDMX inesperada: {dimension}={found.get(dimension)}, "
                 f"se esperaba solo '{expected}'"
             )
+
+    attributes = payload["structure"]["attributes"]["series"]
+    unit_mult = [
+        value["id"] for attr in attributes if attr["id"] == "UNIT_MULT" for value in attr["values"]
+    ]
+    if unit_mult != [EXPECTED_UNIT_MULT]:
+        raise ValueError(
+            f"escala SDMX inesperada: UNIT_MULT={unit_mult}, "
+            f"se esperaba solo '{EXPECTED_UNIT_MULT}'"
+        )
 
     observation_dimensions = [dim["id"] for dim in dimensions["observation"]]
     if observation_dimensions != ["TIME_PERIOD"]:

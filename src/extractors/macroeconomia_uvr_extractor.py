@@ -16,7 +16,7 @@ Tres cosas que no son obvias de esta API:
 - **El dataflow trae cinco series**, distinguidas por `UNIT_MEASURE`. Solo
   `CRVU` ("Colombian Peso per RVU") es el valor de la UVR; `APC`, `MPC`,
   `YTDPC` y `DPC` son variaciones porcentuales. La clave de la URL
-  (`COL.D.RVU.CRVU.....`) pide solo esa, y `_extract_rows()` comprueba que la
+  (`COL.D.RVU.CRVU.....`) pide solo esa, y `_check_series()` comprueba que la
   respuesta sea de verdad esa serie: publicar una variación como si fuera el
   valor en pesos sería un error silencioso. También comprueba que los valores
   vengan en pesos y no en miles (`UNIT_MULT`).
@@ -126,14 +126,10 @@ MACROECONOMIA_UVR_FALLBACK_DATA: list[dict[str, Any]] = [
 ]
 
 
-def _extract_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    """Une fechas y valores del SDMX-JSON en una lista de filas.
-
-    Lanza (KeyError/IndexError/ValueError/TypeError) si la respuesta no trae
-    exactamente la serie esperada: no hay fila "aprovechable" si no se sabe
-    qué serie es.
-    """
-    dimensions = payload["structure"]["dimensions"]
+def _check_series(structure: dict[str, Any]) -> None:
+    """Lanza ValueError si la respuesta no es la serie diaria de la UVR en
+    pesos (`EXPECTED_SERIES`, `EXPECTED_UNIT_MULT`), organizada solo por fecha."""
+    dimensions = structure["dimensions"]
     found = {dim["id"]: [value["id"] for value in dim["values"]] for dim in dimensions["series"]}
     for dimension, expected in EXPECTED_SERIES.items():
         if found.get(dimension) != [expected]:
@@ -142,7 +138,7 @@ def _extract_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 f"se esperaba solo '{expected}'"
             )
 
-    attributes = payload["structure"]["attributes"]["series"]
+    attributes = structure["attributes"]["series"]
     unit_mult = [
         value["id"] for attr in attributes if attr["id"] == "UNIT_MULT" for value in attr["values"]
     ]
@@ -155,13 +151,27 @@ def _extract_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
     observation_dimensions = [dim["id"] for dim in dimensions["observation"]]
     if observation_dimensions != ["TIME_PERIOD"]:
         raise ValueError(f"dimensiones de observación inesperadas: {observation_dimensions}")
-    periods = [value["id"] for value in dimensions["observation"][0]["values"]]
 
+
+def _extract_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Une fechas y valores del SDMX-JSON en una lista de filas.
+
+    Lanza (KeyError/IndexError/ValueError/TypeError) si la respuesta no trae
+    exactamente la serie esperada: no hay fila "aprovechable" si no se sabe
+    qué serie es.
+    """
+    structure = payload["structure"]
+    _check_series(structure)
+    periods = [value["id"] for value in structure["dimensions"]["observation"][0]["values"]]
+
+    # Lectura por clave a propósito: si `series` u `observations` dejan de ser
+    # objetos, lanza TypeError (cae a fallback) y no AttributeError.
     (data_set,) = payload["dataSets"]
-    (series,) = data_set["series"].values()
+    (series_key,) = data_set["series"]
+    observations = data_set["series"][series_key]["observations"]
     return [
-        {"fecha": periods[int(position)], "uvr": observation[0]}
-        for position, observation in series["observations"].items()
+        {"fecha": periods[int(position)], "uvr": observations[position][0]}
+        for position in observations
     ]
 
 

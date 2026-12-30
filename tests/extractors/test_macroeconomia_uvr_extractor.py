@@ -260,6 +260,23 @@ def test_fetch_falls_back_when_a_value_is_not_a_scalar(tmp_path, monkeypatch, va
     assert MacroeconomiaUvrExtractor().fetch().source_mode == "fallback"
 
 
+@pytest.mark.parametrize(
+    "series",
+    [
+        None,
+        [{"observations": {"0": ["422.8691", 0]}}],
+        {"0:0:0:0:0:0:0:0:0": {"observations": [["422.8691", 0]]}},
+    ],
+)
+def test_fetch_falls_back_when_the_series_changes_shape(tmp_path, monkeypatch, series):
+    # Con `.values()`/`.items()` esto sería un AttributeError, que no cae a fallback.
+    _isolate_paths(tmp_path, monkeypatch)
+    payload = _payload()
+    payload["dataSets"][0]["series"] = series
+    monkeypatch.setattr(uvr_module, "_fetch_payload", lambda: payload)
+    assert MacroeconomiaUvrExtractor().fetch().source_mode == "fallback"
+
+
 def test_fetch_propagates_unexpected_bugs_instead_of_hiding_as_fallback(monkeypatch):
     def _broken() -> None:
         raise AttributeError("bug de programación simulado, no una falla de red")

@@ -123,8 +123,8 @@ hub.list_datasets()
 #  "delincuencia_homicidios_transito", "delincuencia_delitos_sexuales",
 #  "delincuencia_violencia_intrafamiliar", "delincuencia_extorsion",
 #  "delincuencia_secuestro",
-#  "infraestructura_poi", "macroeconomia_trm", "calidad_aire", "rethus",
-#  "agro_eva"]
+#  "infraestructura_poi", "macroeconomia_trm", "calidad_aire",
+#  "salud_talento_humano", "agro_eva"]
 
 municipios = hub.load_polars("municipios")
 municipios.filter(municipios["cod_dpto"] == "05")  # municipios de Antioquia
@@ -179,7 +179,7 @@ colombia-open validate municipios
 | `infraestructura_poi` | Puntos de interés urbanos (salud, educación, seguridad, finanzas, religión, gobierno, transporte, comercio) por municipio | OpenStreetMap, vía Geofabrik | ~58028 | ODbL 1.0 |
 | `macroeconomia_trm` | Tasa de Cambio Representativa del Mercado (COP/USD) diaria, 1991 a la fecha | Superintendencia Financiera, vía datos.gov.co | ~8388 | CC BY-SA 4.0 |
 | `calidad_aire` | Contaminantes del Índice de Calidad del Aire (PM10, PM2.5, SO2, O3, NO2, CO) por estación, 2011 a la fecha | IDEAM, vía datos.gov.co | ~8985 | CC BY-SA 4.0 |
-| `rethus` | Talento humano en salud por perfil, programa, año de registro y municipio de residencia — snapshot congelado a 2022-05, no serie viva | MinSalud, vía datos.gov.co | ~90297 | CC BY-SA 4.0 |
+| `salud_talento_humano` | Talento humano en salud inscrito en el RETHUS por perfil, programa, municipio de residencia y año, 2011-2025 — no sumar años; reemplaza a `rethus` | MinSalud, vía datos.gov.co | ~267812 | CC BY-SA 4.0 |
 | `agro_eva` | Evaluaciones Agropecuarias Municipales: área sembrada/cosechada, producción y rendimiento por municipio, cultivo y periodo, 2006-2025 | MinAgricultura (2006-2018) + UPRA (2019-2025), vía datos.gov.co | ~372800 | CC BY-SA 4.0 |
 
 Ver `docs/roadmap/roadmap.md` para el resto de fuentes mapeadas (implementadas y

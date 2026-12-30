@@ -1,0 +1,133 @@
+# salud_talento_humano
+
+Talento humano en salud (médicos, enfermeros, auxiliares, especialistas…)
+inscrito en el Registro Único Nacional del Talento Humano en Salud
+(RETHUS), por perfil profesional, tipo de programa académico, municipio de
+**residencia** y año, 2011-2025.
+
+- **Fuente**: Ministerio de Salud y Protección Social (MinSalud) —
+  "Registro Único Nacional del Talento Humano en Salud - Rethus"
+  (`my8c-6xkk`), vía la API Socrata de datos.gov.co:
+  <https://www.datos.gov.co/resource/my8c-6xkk.json>.
+- **Licencia**: CC BY-SA 4.0 (explícita en el portal, atribución a
+  MinSalud) — ver `docs/licenses/data_licenses.md`.
+- **Extractor**: `src/extractors/salud_talento_humano_extractor.py`.
+- **Filas esperadas**: 267812, confirmado en vivo el 2026-12-30. No se
+  excluye ninguna.
+- **Frecuencia declarada por la fuente**: anual. Última actualización de las
+  filas: 2026-12-29.
+
+El dato **ya viene agregado por la fuente** — no es microdato por persona.
+
+## No sumes años: cada año parece un acumulado
+
+**Esta es la advertencia más importante del dataset.** Todo indica que
+`numero_registros` es el personal inscrito **hasta** cada año (un stock), no
+las inscripciones nuevas **de** ese año:
+
+- El total nacional crece de 457 680 (2011) a 1 112 120 (2025). Sumar los 15
+  años daría 11,8 millones de registros: contaría varias veces a las mismas
+  personas.
+- Se acerca al indicador oficial de MinSalud ["Número estimado de talento
+  humano en salud"](https://www.datos.gov.co/d/5atd-7cac): 871 795 aquí
+  frente a 813 140 en 2020.
+
+Es una **inferencia**: la fuente describe la columna solo como "estimación
+número de registros" y no publica una nota metodológica. Para comparar
+municipios o perfiles, filtra **un solo año**.
+
+## Reemplaza a `rethus`
+
+Hasta v0.20.0 el catálogo tenía el dataset `rethus`, construido desde este
+mismo recurso. El 2026-12-29 MinSalud lo republicó con otra estructura y,
+al parecer, otra medida ([issue #65](https://github.com/davidcasr/colombia-open/issues/65)).
+Se publica con otro nombre para que nadie mezcle las dos series sin notarlo.
+
+| | `rethus` (hasta v0.20.0) | `salud_talento_humano` |
+|---|---|---|
+| Qué parece medir | Registros nuevos de cada año | Personal acumulado a cada año |
+| Años | 1900-2022 | 2011-2025 |
+| `anio_registro` | sí | `anio` |
+| `perfil_profesional` | `P07 - MEDICINA` | `MEDICINA`, con `cod_perfil` = `P07` |
+| `origen_titulo`, `tipo_institucion` | sí | la fuente ya no los publica |
+| Registros sin municipio | excluidos (44 % del total) | la fuente ya no los reporta aparte |
+
+La versión anterior ya no está en datos.gov.co. Sigue disponible en el
+bundle de [v0.20.0](https://github.com/davidcasr/colombia-open/releases/tag/v0.20.0)
+(ver "Para fijar una versión exacta de los datos" en el README).
+
+## Esquema
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `cod_dpto` | string (2 dígitos) | Código DIVIPOLA del departamento de residencia: los 2 primeros dígitos de `cod_mpio` (la fuente no lo trae aparte). **Nunca convertir a int.** |
+| `nombre_dpto` | string | Nombre del departamento tal cual la fuente. |
+| `cod_mpio` | string (5 dígitos) | Código DIVIPOLA del municipio de residencia — join key hacia `municipios`. La fuente omite el cero inicial en Antioquia y Atlántico; aquí ya está restaurado. **Nunca convertir a int.** |
+| `nombre_mpio` | string | Nombre del municipio tal cual la fuente. |
+| `tipo_programa` | string | AUXILIAR, TÉCNICO PROFESIONAL, TECNOLOGÍA, UNIVERSITARIA, ESPECIALIZACIÓN, MAESTRÍA o DOCTORADO. |
+| `cod_perfil` | string | Código del perfil profesional en la fuente (ej. "P07", "A02"). 147 valores. |
+| `perfil_profesional` | string | Nombre del perfil (ej. "MEDICINA", "AUXILIAR EN ENFERMERÍA"). |
+| `anio` | int | Año de la cifra (`ano_inscripcion` en la fuente), 2011-2025. |
+| `numero_registros` | int | Registros de talento humano para esa combinación, según la estimación de la fuente. **No sumar entre años.** |
+
+Clave primaria: `(cod_mpio, tipo_programa, cod_perfil, anio)`, validada en
+cada build.
+
+## Uso
+
+```python
+import polars as pl
+from colombia_open import ColombiaOpen
+
+hub = ColombiaOpen()
+talento = hub.load_polars("salud_talento_humano")
+
+# Médicos por municipio en 2025
+(
+    talento.filter((pl.col("anio") == 2025) & (pl.col("cod_perfil") == "P07"))
+    .select("cod_mpio", "nombre_mpio", "numero_registros")
+    .sort("numero_registros", descending=True)
+)
+
+# Evolución nacional: se suma dentro de cada año, nunca entre años
+talento.group_by("anio").agg(pl.col("numero_registros").sum()).sort("anio")
+
+# Médicos por 10 mil habitantes en 2025: join con demografia
+poblacion = hub.load_polars("demografia").filter(
+    (pl.col("area_geografica") == "Total") & (pl.col("anio") == 2025)
+)
+(
+    talento.filter((pl.col("anio") == 2025) & (pl.col("cod_perfil") == "P07"))
+    .join(poblacion.select("cod_mpio", "poblacion"), on="cod_mpio")
+    .with_columns((pl.col("numero_registros") / pl.col("poblacion") * 10_000).alias("tasa"))
+    .sort("tasa", descending=True)
+)
+```
+
+## Limitaciones conocidas
+
+- **Cada año parece un acumulado** — ver la sección de arriba.
+- **2017 parece defectuoso.** El total baja de 701 743 (2016) a 674 472 y
+  vuelve a subir a 751 424 (2018), mientras el indicador oficial crece sin
+  interrupción. Se publica tal cual la fuente; evita usar 2017 como año base
+  de una comparación.
+- **Es residencia del profesional, no el lugar donde ejerce.** No equivale a
+  la oferta de servicios de salud del municipio.
+- **No se sabe cómo asignó la fuente el municipio.** En la versión anterior
+  el 44 % de los registros no tenía municipio; en esta todos lo tienen, sin
+  explicación de MinSalud.
+- **Algunos municipios pequeños tienen cifras inverosímiles.** En 2025, Agua
+  de Dios (`25001`) figura con 4536 registros para 11 838 habitantes;
+  Providencia (`88564`), con 3378 para 6320; y Puerto Carreño (`99001`), con
+  7727 para 24 341. En Agua de Dios, los médicos saltan de 674 (2021) a 249
+  (2023) y a 434 (2025). Parece un problema de asignación de municipio en la
+  fuente; no se corrige. Desconfía de las tasas por habitante en municipios
+  pequeños.
+- **Una persona puede aparecer en varios perfiles** (por ejemplo, pregrado y
+  especialización), así que el total de registros no es necesariamente el
+  número de personas.
+- **17 filas con `numero_registros` 0**, tal cual la fuente.
+- **3 códigos de municipio (72 filas) no están en `municipios`**: `11999`
+  (Bogotá), `27086` (Belén de Bajirá) y `94663` (Mapiripana). El validador
+  los reporta como warning, igual que en los demás datasets de entidades
+  distintas al DANE.

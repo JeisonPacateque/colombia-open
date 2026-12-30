@@ -326,7 +326,7 @@ def _normalize_series(
     """Renombra las columnas de una serie a un esquema común y castea tipos.
 
     Devuelve (df, filas_descartadas_por_parseo). Vectorizado con Polars,
-    igual criterio que rethus_extractor._normalize: una fila a la que le
+    igual criterio que salud_talento_humano_extractor._normalize: una fila a la que le
     falta un campo indispensable o no parsea se cuenta en `skipped`, nunca
     se fabrica ni revienta el build."""
     if not rows:

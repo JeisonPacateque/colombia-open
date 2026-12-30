@@ -358,24 +358,24 @@
     "update_frequency": "Anual",
     "update_frequency_source": "Metadata 'Frecuencia de Actualización' del dataset en datos.gov.co (verificada 2026-11-18)"
   },
-  "rethus": {
-    "description": "Registro Único Nacional del Talento Humano en Salud (RETHUS): conteo de registros de talento humano en salud por perfil profesional, tipo de programa e institución, año del acto administrativo y municipio de residencia. Snapshot congelado a 2022-05 — no es una serie viva, ver docs/datasets/rethus.md.",
-    "extractor": "src/extractors/rethus_extractor.py",
+  "salud_talento_humano": {
+    "description": "Talento humano en salud inscrito en el RETHUS, por perfil profesional, tipo de programa, municipio de residencia y año, 2011-2025. Cada año parece ser un acumulado, no las altas del año: no sumes años. Reemplaza al dataset rethus, ver docs/datasets/salud_talento_humano.md.",
+    "extractor": "src/extractors/salud_talento_humano_extractor.py",
     "source_name": "Ministerio de Salud y Protección Social (MinSalud) — RETHUS (vía datos.gov.co)",
-    "join_keys": ["cod_mpio", "cod_dpto", "anio_registro"],
+    "join_keys": ["cod_mpio", "cod_dpto", "anio"],
     "references": { "cod_mpio": "municipios" },
-    "expected_record_count": 90297,
+    "expected_record_count": 267812,
     "outputs": {
-      "parquet": "data/normalized/rethus.parquet",
-      "json": "data/normalized/rethus.json"
+      "parquet": "data/normalized/salud_talento_humano.parquet",
+      "json": "data/normalized/salud_talento_humano.json"
     },
     "usage_examples": {
-      "python": "from colombia_open import ColombiaOpen\n\nhub = ColombiaOpen()\ndf = hub.load_polars('rethus')",
-      "cli": "colombia-open path rethus --output parquet"
+      "python": "from colombia_open import ColombiaOpen\n\nhub = ColombiaOpen()\ndf = hub.load_polars('salud_talento_humano')",
+      "cli": "colombia-open path salud_talento_humano --output parquet"
     },
-    "documentation": "docs/datasets/rethus.md",
+    "documentation": "docs/datasets/salud_talento_humano.md",
     "update_frequency": "Anual",
-    "update_frequency_source": "Metadata 'Frecuencia de Actualización' del dataset en datos.gov.co (verificada 2026-11-24) — pero las filas no se han refrescado desde 2022-05-30, ver docs/datasets/rethus.md"
+    "update_frequency_source": "Metadata 'Frecuencia de Actualización' del dataset en datos.gov.co (verificada 2026-12-30)"
   },
   "agro_eva": {
     "description": "Evaluaciones Agropecuarias Municipales (EVA): área sembrada, área cosechada, producción y rendimiento por municipio, cultivo y periodo, 2006-2025. Une la serie de MinAgricultura (2006-2018) y la de UPRA (2019-2025) bajo un esquema común; la columna `serie_fuente` indica de cuál viene cada fila.",

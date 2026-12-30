@@ -113,6 +113,15 @@ def test_extract_rows_rejects_unexpected_observation_dimensions():
         _extract_rows(payload)
 
 
+@pytest.mark.parametrize("observation", ["422.8691", {"0": "422.8691"}])
+def test_extract_rows_rejects_an_observation_that_is_not_a_list(observation):
+    # "422.8691"[0] es "4": sin este control se publicaría 4.0 como UVR.
+    payload = _payload()
+    payload["dataSets"][0]["series"]["0:0:0:0:0:0:0:0:0"]["observations"]["0"] = observation
+    with pytest.raises(TypeError, match="observación SDMX inesperada"):
+        _extract_rows(payload)
+
+
 def test_extract_rows_rejects_more_than_one_series():
     payload = _payload()
     series = payload["dataSets"][0]["series"]

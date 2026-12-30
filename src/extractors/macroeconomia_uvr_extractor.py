@@ -79,8 +79,6 @@ EXPECTED_SERIES = {"REF_AREA": "COL", "FREQ": "D", "MEASURE": "RVU", "UNIT_MEASU
 # Si cambiara, toda la serie cambiaría de escala sin ningún salto entre días.
 EXPECTED_UNIT_MULT = "0"
 
-PRIMARY_KEY = ["fecha"]
-
 REUSE_POLICY = ReusePolicy(
     status="public-api-review-terms",
     license="Sin licencia abierta explícita — aviso legal del Banco de la República",
@@ -128,7 +126,8 @@ MACROECONOMIA_UVR_FALLBACK_DATA: list[dict[str, Any]] = [
 
 def _check_series(structure: dict[str, Any]) -> None:
     """Lanza ValueError si la respuesta no es la serie diaria de la UVR en
-    pesos (`EXPECTED_SERIES`, `EXPECTED_UNIT_MULT`), organizada solo por fecha."""
+    pesos (`EXPECTED_SERIES`, `EXPECTED_UNIT_MULT`), organizada solo por fecha;
+    KeyError/TypeError si a la estructura le falta una clave o cambió de forma."""
     dimensions = structure["dimensions"]
     found = {dim["id"]: [value["id"] for value in dim["values"]] for dim in dimensions["series"]}
     for dimension, expected in EXPECTED_SERIES.items():
@@ -169,10 +168,14 @@ def _extract_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
     (data_set,) = payload["dataSets"]
     (series_key,) = data_set["series"]
     observations = data_set["series"][series_key]["observations"]
-    return [
-        {"fecha": periods[int(position)], "uvr": observations[position][0]}
-        for position in observations
-    ]
+    rows: list[dict[str, Any]] = []
+    for position in observations:
+        observation = observations[position]
+        # Si fuera un texto, `[0]` tomaría su primer carácter ("422.8" -> "4").
+        if not isinstance(observation, list):
+            raise TypeError(f"observación SDMX inesperada: {observation!r}")
+        rows.append({"fecha": periods[int(position)], "uvr": observation[0]})
+    return rows
 
 
 def _normalize(rows: list[dict[str, Any]]) -> tuple[pl.DataFrame, int]:

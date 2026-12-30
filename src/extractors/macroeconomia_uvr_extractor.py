@@ -168,6 +168,8 @@ def _extract_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
     (data_set,) = payload["dataSets"]
     (series_key,) = data_set["series"]
     observations = data_set["series"][series_key]["observations"]
+    # Sin Polars en esta comprobación: el JSON es anidado y cada observación
+    # mezcla tipos (["422.8", 0]). Las columnas se arman en `_normalize()`.
     rows: list[dict[str, Any]] = []
     for position in observations:
         observation = observations[position]

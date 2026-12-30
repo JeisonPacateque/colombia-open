@@ -15,7 +15,7 @@ como plantilla de referencia en cada paso — son el ejemplo end-to-end ya
 funcionando de este mismo contrato.
 
 **Regla de alcance**: esta skill implementa UNA fuente, de punta a punta.
-No empieces una segunda mientras esta no pase `make check` completo.
+No empieces una segunda mientras esta no pase `make check ONLY={dataset}`.
 
 ## Checklist
 
@@ -106,9 +106,9 @@ La landing la muestra por dataset.
 ### 5. Orquestador — `src/build_pipeline.py`
 
 Importa el extractor y agrega un `Source` a `SOURCES`, después de las
-fuentes que necesite. `Output.references` declara contra qué dataset se
-valida cada código y `Output.derive` la función `derive_*`, si la hay. El
-validador se toma solo de `VALIDATORS`.
+fuentes que necesite. `Output.derive` lleva la función `derive_*`, si la hay.
+El validador se toma solo de `VALIDATORS`, y los datasets contra los que se
+valida, de `references` en el registro (p. ej. `{"cod_mpio": "municipios"}`).
 
 Mientras desarrollas, `make build ONLY={dataset}` construye solo esa fuente.
 
@@ -151,8 +151,9 @@ Como mínimo (ver los tests de `divipola` como plantilla):
    - `scripts/check_example_notebooks.py` (en `make doctor` y en
      `tests/scripts/`, o sea en CI) falla si el notebook falta, no carga
      su dataset, tiene outputs o no está en el README.
-5. Corre `make check` completo — build, verify, test, lint, format-check,
-   typecheck, sec. Todo verde antes de considerar la fuente terminada.
+5. Corre `make check ONLY={dataset}` — build de esa fuente, verify, test,
+   lint, format-check, typecheck, sec. Todo verde y la fuente en `live` antes
+   de considerarla terminada; el build completo lo corre el CI de la PR.
 
 ## No hagas esto
 
@@ -160,7 +161,7 @@ Como mínimo (ver los tests de `divipola` como plantilla):
   aquí" — una fuente por fin de semana (ver `CLAUDE.md`).
 - No le pongas scraping HTML a una fuente que tiene API JSON o descarga
   directa — verifica eso primero.
-- No marques una fuente como lista sin correr `make check` completo.
+- No marques una fuente como lista sin correr `make check ONLY={dataset}`.
 - No dejes el notebook de ejemplo "para otro PR", y no agregues el
   dataset a `KNOWN_MISSING` de `scripts/check_example_notebooks.py` para
   pasar el gate — esa lista es deuda previa, solo se vacía.

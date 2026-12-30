@@ -12,7 +12,8 @@ de los que depende. En un clon nuevo, donde esa carpeta no existe, parte del
 bundle del último release. Lo que se publica sale siempre del build completo.
 
 Para agregar una fuente nueva al pipeline: importa su extractor y agrega un
-`Source` a `SOURCES`. El validador se toma de `src.validation.VALIDATORS`.
+`Source` a `SOURCES`. El validador se toma de `src.validation.VALIDATORS`, y
+los datasets contra los que se valida, de `references` en el registro.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ import argparse
 import shutil
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -72,7 +73,7 @@ from src.extractors.infraestructura_poi_extractor import InfraestructuraPoiExtra
 from src.extractors.macroeconomia_trm_extractor import MacroeconomiaTrmExtractor
 from src.extractors.municipios_geometria_extractor import MunicipiosGeometriaExtractor
 from src.extractors.rethus_extractor import RethusExtractor
-from src.registry import load_registry
+from src.registry import DatasetSpec, load_registry
 from src.validation import VALIDATORS
 
 
@@ -86,8 +87,6 @@ class Output:
 
     dataset: str
     derive: Callable[[pl.DataFrame], pl.DataFrame] | None = None
-    # columna -> dataset que define sus valores válidos (integridad referencial)
-    references: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -99,14 +98,12 @@ class Source:
     # datasets normalizados que el extractor recibe como kwargs de `run()`
     inputs: tuple[str, ...] = ()
 
-    def dependencies(self) -> set[str]:
-        """Datasets de otras fuentes que esta necesita ya construidos."""
-        needed = {*self.inputs, *(d for o in self.outputs for d in o.references.values())}
-        return needed - {o.dataset for o in self.outputs}
-
-
-def _by_municipio(dataset: str) -> Output:
-    return Output(dataset, references={"cod_mpio": "municipios"})
+    def dependencies(self, registry: dict[str, DatasetSpec]) -> set[str]:
+        """Datasets de otras fuentes que esta necesita ya construidos: sus
+        `inputs` y los que el registro declara en `references`."""
+        own = {output.dataset for output in self.outputs}
+        referenced = {name for dataset in own for name in registry[dataset].references.values()}
+        return {*self.inputs, *referenced} - own
 
 
 # En orden de ejecución: cada fuente va después de las que necesita. También
@@ -116,48 +113,44 @@ SOURCES: tuple[Source, ...] = (
         DivipolaExtractor,
         (
             Output("departamentos", derive=derive_departamentos),
-            Output(
-                "municipios", derive=derive_municipios, references={"cod_dpto": "departamentos"}
-            ),
+            Output("municipios", derive=derive_municipios),
         ),
     ),
-    Source(DemografiaExtractor, (_by_municipio("demografia"),)),
-    Source(EducacionEstablecimientosExtractor, (_by_municipio("educacion_establecimientos"),)),
-    Source(EducacionSaber11Extractor, (_by_municipio("educacion_saber11"),)),
-    Source(DelincuenciaHurtoPersonasExtractor, (_by_municipio("delincuencia_hurto_personas"),)),
+    Source(DemografiaExtractor, (Output("demografia"),)),
+    Source(EducacionEstablecimientosExtractor, (Output("educacion_establecimientos"),)),
+    Source(EducacionSaber11Extractor, (Output("educacion_saber11"),)),
+    Source(DelincuenciaHurtoPersonasExtractor, (Output("delincuencia_hurto_personas"),)),
     Source(
         DelincuenciaLesionesPersonalesExtractor,
-        (_by_municipio("delincuencia_lesiones_personales"),),
+        (Output("delincuencia_lesiones_personales"),),
     ),
-    Source(
-        DelincuenciaHurtoModalidadesExtractor, (_by_municipio("delincuencia_hurto_modalidades"),)
-    ),
-    Source(DelincuenciaHomicidiosExtractor, (_by_municipio("delincuencia_homicidios"),)),
+    Source(DelincuenciaHurtoModalidadesExtractor, (Output("delincuencia_hurto_modalidades"),)),
+    Source(DelincuenciaHomicidiosExtractor, (Output("delincuencia_homicidios"),)),
     Source(
         DelincuenciaHomicidiosTransitoExtractor,
-        (_by_municipio("delincuencia_homicidios_transito"),),
+        (Output("delincuencia_homicidios_transito"),),
     ),
-    Source(DelincuenciaDelitosSexualesExtractor, (_by_municipio("delincuencia_delitos_sexuales"),)),
+    Source(DelincuenciaDelitosSexualesExtractor, (Output("delincuencia_delitos_sexuales"),)),
     Source(
         DelincuenciaViolenciaIntrafamiliarExtractor,
-        (_by_municipio("delincuencia_violencia_intrafamiliar"),),
+        (Output("delincuencia_violencia_intrafamiliar"),),
     ),
-    Source(DelincuenciaExtorsionExtractor, (_by_municipio("delincuencia_extorsion"),)),
-    Source(DelincuenciaSecuestroExtractor, (_by_municipio("delincuencia_secuestro"),)),
-    Source(MunicipiosGeometriaExtractor, (_by_municipio("municipios_geometria"),)),
+    Source(DelincuenciaExtorsionExtractor, (Output("delincuencia_extorsion"),)),
+    Source(DelincuenciaSecuestroExtractor, (Output("delincuencia_secuestro"),)),
+    Source(MunicipiosGeometriaExtractor, (Output("municipios_geometria"),)),
     # Se geocodifica contra los polígonos de municipios_geometria.
     Source(
         InfraestructuraPoiExtractor,
-        (_by_municipio("infraestructura_poi"),),
+        (Output("infraestructura_poi"),),
         inputs=("municipios_geometria",),
     ),
     # Serie nacional, sin dimensión territorial.
     Source(MacroeconomiaTrmExtractor, (Output("macroeconomia_trm"),)),
-    Source(CalidadAireExtractor, (_by_municipio("calidad_aire"),)),
-    Source(RethusExtractor, (_by_municipio("rethus"),)),
+    Source(CalidadAireExtractor, (Output("calidad_aire"),)),
+    Source(RethusExtractor, (Output("rethus"),)),
     Source(
         AgroEvaExtractor,
-        (Output("agro_eva", derive=derive_agro_eva, references={"cod_mpio": "municipios"}),),
+        (Output("agro_eva", derive=derive_agro_eva),),
     ),
 )
 
@@ -175,13 +168,18 @@ def _select_source(dataset: str) -> Source:
 
 
 def _seed_from_release() -> None:
-    """Llena `data/normalized/` con el último release si aún no tiene catálogo.
+    """Llena `data/normalized/` con el último release si está vacío.
 
-    El catálogo se copia al final: si la copia se interrumpe, la próxima
-    corrida empieza de nuevo en vez de dar por buenos unos datos a medias.
+    El catálogo se copia al final: datos sin catálogo son un build o una
+    copia a medias, y no se sobrescriben sin que quien contribuye lo decida.
     """
     if CATALOG_PATH.exists():
         return
+    if any(NORMALIZED_DIR.glob("*.parquet")):
+        raise BuildError(
+            f"{NORMALIZED_DIR} tiene datos pero no catálogo (un build interrumpido). "
+            "Termina el build completo, o borra esa carpeta para partir del último release."
+        )
     print("No hay catálogo local: se parte del bundle del último release.")
     try:
         bundle = download_and_cache_bundle()
@@ -195,24 +193,50 @@ def _seed_from_release() -> None:
     shutil.copyfile(bundle / CATALOG_PATH.name, CATALOG_PATH)
 
 
-def _load_dependencies(source: Source) -> dict[str, pl.DataFrame]:
-    """Lee de `data/normalized/` lo que `source` necesita de otras fuentes."""
-    dependencies = sorted(source.dependencies())
-    missing = [name for name in dependencies if not _parquet_path(name).exists()]
-    if missing:
-        commands = "\n".join(f"    python -m src.build_pipeline --only {name}" for name in missing)
-        raise BuildError(f"Falta construir antes: {', '.join(missing)}. Corre:\n{commands}")
+def _read_catalog() -> list[dict[str, Any]]:
+    try:
+        return read_dataset_catalog()
+    except (ValueError, KeyError) as exc:
+        raise BuildError(
+            f"No se pudo leer {CATALOG_PATH} ({exc!r}). "
+            f"Borra {NORMALIZED_DIR} para partir del último release."
+        ) from exc
+
+
+def _load_dependencies(
+    source: Source, registry: dict[str, DatasetSpec], catalog: list[dict[str, Any]]
+) -> dict[str, pl.DataFrame]:
+    """Lee de `data/normalized/` lo que `source` necesita de otras fuentes.
+
+    Exige que cada dependencia haya validado: contra un `municipios` vacío,
+    la integridad referencial se saltaría en silencio.
+    """
+    dependencies = sorted(source.dependencies(registry))
+    entries = {entry["dataset"]: entry for entry in catalog}
+    unusable = [
+        name
+        for name in dependencies
+        if not _parquet_path(name).exists()
+        or entries.get(name, {}).get("validation_status") != "ok"
+    ]
+    if unusable:
+        commands = "\n".join(f"    python -m src.build_pipeline --only {name}" for name in unusable)
+        raise BuildError(
+            f"Falta construir antes, o no validó: {', '.join(unusable)}. Corre:\n{commands}"
+        )
+    for name in dependencies:
+        if entries[name].get("source_mode") != "live":
+            print(f"aviso: la dependencia {name} no está en live", file=sys.stderr)
     return {name: pl.read_parquet(_parquet_path(name)) for name in dependencies}
 
 
 def _build_source(
-    source: Source, available: dict[str, pl.DataFrame]
+    source: Source, registry: dict[str, DatasetSpec], available: dict[str, pl.DataFrame]
 ) -> tuple[list[dict[str, Any]], dict[str, pl.DataFrame]]:
     """Extrae, valida y escribe una fuente. `available` trae sus dependencias.
 
     Devuelve las entradas del catálogo y los DataFrames construidos.
     """
-    registry = load_registry()
     inputs: dict[str, Any] = {name: available[name] for name in source.inputs}
     extraction = source.extractor().run(**inputs)
     metadata = extraction.to_staging_metadata()
@@ -225,7 +249,7 @@ def _build_source(
         frames = {**available, **built}
         references = {
             column: set(frames[dataset][column].to_list())
-            for column, dataset in output.references.items()
+            for column, dataset in registry[output.dataset].references.items()
         }
         validation = VALIDATORS[output.dataset](df, metadata, references=references or None)
         write_parquet_atomic(df, _parquet_path(output.dataset))
@@ -245,20 +269,22 @@ def build(only: str | None = None) -> list[dict[str, Any]]:
 
     Devuelve las entradas construidas en esta corrida.
     """
+    registry = load_registry()
     if only is not None:
         source = _select_source(only)
         _seed_from_release()
-        dependencies = _load_dependencies(source)
-        entries, _ = _build_source(source, dependencies)
-        write_dataset_catalog(merge_catalog_entries(read_dataset_catalog(), entries))
+        catalog = _read_catalog()
+        dependencies = _load_dependencies(source, registry, catalog)
+        entries, _ = _build_source(source, registry, dependencies)
+        write_dataset_catalog(merge_catalog_entries(catalog, entries))
         return entries
 
     # Solo se retienen en memoria los datasets que otra fuente necesita.
-    needed = {name for source in SOURCES for name in source.dependencies()}
+    needed = {name for source in SOURCES for name in source.dependencies(registry)}
     available: dict[str, pl.DataFrame] = {}
     catalog_entries: list[dict[str, Any]] = []
     for source in SOURCES:
-        entries, built = _build_source(source, available)
+        entries, built = _build_source(source, registry, available)
         catalog_entries.extend(entries)
         available.update({name: df for name, df in built.items() if name in needed})
     write_dataset_catalog(catalog_entries)

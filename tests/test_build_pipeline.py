@@ -6,6 +6,10 @@ Sin red: los extractores son dobles que devuelven un DataFrame fijo.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +29,7 @@ _POLICY = ReusePolicy("open-attribution", "CC BY 4.0", "https://example.org", Tr
 
 
 def _extractor(
-    name: str, df: pl.DataFrame, calls: list[tuple[str, dict[str, Any]]]
+    name: str, df: pl.DataFrame, calls: list[tuple[str, dict[str, Any]]], clock: Iterator[int]
 ) -> type[BaseExtractor]:
     class Fake(BaseExtractor):
         @property
@@ -40,7 +44,11 @@ def _extractor(
 
         def run(self, dry_run: bool = False, **kwargs: Any) -> ExtractionResult:
             calls.append((name, kwargs))
-            return ExtractionResult(name, df, name, "https://example.org", "live", _POLICY)
+            # Reloj propio: dos builds seguidos caen en el mismo tick de Windows.
+            retrieved_at = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=next(clock))
+            return ExtractionResult(
+                name, df, name, "https://example.org", "live", _POLICY, retrieved_at=retrieved_at
+            )
 
     return Fake
 
@@ -51,7 +59,7 @@ def pipeline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str,
     (además recibe la geometría). Devuelve el registro de extracciones."""
     calls: list[tuple[str, dict[str, Any]]] = []
     df = pl.DataFrame({"cod_mpio": ["05001"]})
-    refs = {"cod_mpio": "municipios"}
+    clock = count()
 
     def validate(
         df: pl.DataFrame, metadata: Any = None, *, references: dict[str, set[str]] | None = None
@@ -67,15 +75,17 @@ def pipeline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str,
         build_pipeline,
         "SOURCES",
         (
-            Source(_extractor(names[0], df, calls), (Output(names[0]),)),
-            Source(_extractor(names[1], df, calls), (Output(names[1], references=refs),)),
-            Source(
-                _extractor(names[2], df, calls),
-                (Output(names[2], references=refs),),
-                inputs=(names[1],),
-            ),
+            Source(_extractor(names[0], df, calls, clock), (Output(names[0]),)),
+            Source(_extractor(names[1], df, calls, clock), (Output(names[1]),)),
+            Source(_extractor(names[2], df, calls, clock), (Output(names[2]),), inputs=(names[1],)),
         ),
     )
+    refs = {"cod_mpio": "municipios"}
+    registry = {
+        name: replace(load_registry()[name], references={} if name == "municipios" else refs)
+        for name in names
+    }
+    monkeypatch.setattr(build_pipeline, "load_registry", lambda: registry)
     monkeypatch.setattr(build_pipeline, "VALIDATORS", dict.fromkeys(names, validate))
     monkeypatch.setattr(build_pipeline, "NORMALIZED_DIR", tmp_path)
     monkeypatch.setattr(build_pipeline, "CATALOG_PATH", tmp_path / "dataset_catalog.json")
@@ -95,7 +105,12 @@ def bundle(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFac
     pl.DataFrame({"cod_mpio": ["05001"]}).write_parquet(path / "municipios.parquet")
     (path / "municipios.json").write_text("[]", "utf-8")
     (path / "_sha256.json").write_text("{}", "utf-8")
-    entry = {"dataset": "municipios", "origin": "release"}
+    entry = {
+        "dataset": "municipios",
+        "validation_status": "ok",
+        "source_mode": "live",
+        "origin": "release",
+    }
     (path / "dataset_catalog.json").write_text(json.dumps({"datasets": [entry]}), "utf-8")
     monkeypatch.setattr(build_pipeline, "download_and_cache_bundle", lambda: path)
     return path
@@ -113,9 +128,10 @@ def test_sources_cover_the_registry_exactly_once() -> None:
 
 
 def test_sources_run_after_their_dependencies() -> None:
+    registry = load_registry()
     built: set[str] = set()
     for source in SOURCES:
-        assert source.dependencies() <= built, source.extractor.__name__
+        assert source.dependencies(registry) <= built, source.extractor.__name__
         built |= {output.dataset for output in source.outputs}
 
 
@@ -204,6 +220,71 @@ def test_only_fails_before_extracting_if_a_dependency_is_missing(
     assert "--only municipios\n" not in err
     assert "--only municipios_geometria\n" in err
     assert pipeline == []
+
+
+def _edit_catalog(tmp_path: Path, dataset: str, **changes: Any) -> None:
+    path = tmp_path / "dataset_catalog.json"
+    data = json.loads(path.read_text("utf-8"))
+    for entry in data["datasets"]:
+        if entry["dataset"] == dataset:
+            entry.update(changes)
+    path.write_text(json.dumps(data), "utf-8")
+
+
+def test_only_rejects_a_dependency_that_did_not_validate(
+    pipeline: list[Any], tmp_path: Path
+) -> None:
+    build()
+    pipeline.clear()
+    _edit_catalog(tmp_path, "municipios", validation_status="error")
+    with pytest.raises(BuildError, match="no validó: municipios"):
+        build(only="municipios_geometria")
+    assert pipeline == []
+
+
+def test_only_warns_about_a_dependency_in_fallback(
+    pipeline: list[Any], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    build()
+    _edit_catalog(tmp_path, "municipios", source_mode="fallback")
+    build(only="municipios_geometria")
+    assert "municipios no está en live" in capsys.readouterr().err
+
+
+def test_only_does_not_overwrite_data_without_catalog(
+    pipeline: list[Any], bundle: Path, tmp_path: Path
+) -> None:
+    local = tmp_path / "municipios.parquet"
+    pl.DataFrame({"cod_mpio": ["99999"]}).write_parquet(local)
+    with pytest.raises(BuildError, match="build interrumpido"):
+        build(only="municipios_geometria")
+    assert pl.read_parquet(local)["cod_mpio"].to_list() == ["99999"]
+    assert pipeline == []
+
+
+def test_only_fails_before_extracting_if_the_catalog_is_corrupt(
+    pipeline: list[Any], tmp_path: Path
+) -> None:
+    (tmp_path / "dataset_catalog.json").write_text('{"datasets": [', "utf-8")
+    with pytest.raises(BuildError, match="No se pudo leer"):
+        build(only="municipios")
+    assert pipeline == []
+
+
+def test_interrupted_catalog_write_keeps_the_previous_one(
+    pipeline: list[Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    build()
+    before = _catalog(tmp_path)
+
+    def interrupted(*args: Any) -> None:
+        raise OSError("interrumpido")
+
+    monkeypatch.setattr(catalog.os, "replace", interrupted)
+    with pytest.raises(OSError, match="interrumpido"):
+        catalog.write_dataset_catalog([])
+    assert _catalog(tmp_path) == before
+    assert not list(tmp_path.glob(".*.tmp"))
 
 
 def test_only_rejects_an_unknown_dataset(pipeline: list[Any]) -> None:

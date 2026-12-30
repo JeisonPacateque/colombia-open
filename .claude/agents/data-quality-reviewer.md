@@ -70,7 +70,7 @@ reportas si pasa o qué falta.
 6. **Gates automatizados** — corre y reporta el resultado real, no lo
    infieras:
    ```bash
-   python -m src.build_pipeline
+   python -m src.build_pipeline --only {dataset}   # sin --only si toca varias fuentes
    python scripts/verify_pipeline.py --require-live
    python -m pytest
    python -m ruff check src/ tests/

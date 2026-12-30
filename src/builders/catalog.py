@@ -8,6 +8,8 @@ de extracción y el resultado de validación de cada dataset.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from datetime import UTC, datetime
 from typing import Any
 
@@ -23,9 +25,19 @@ def write_dataset_catalog(entries: list[dict[str, Any]]) -> None:
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "datasets": entries,
     }
-    CATALOG_PATH.write_text(
-        json.dumps(catalog, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
+    data = json.dumps(catalog, ensure_ascii=False, indent=2, default=str)
+    # Atómico: `--only` vuelve a leer este archivo, así que una escritura
+    # interrumpida no puede dejarlo a medias.
+    fd, tmp_path = tempfile.mkstemp(
+        dir=str(CATALOG_PATH.parent), prefix=f".{CATALOG_PATH.name}.", suffix=".tmp"
     )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(data)
+        os.replace(tmp_path, CATALOG_PATH)
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
 
 
 def read_dataset_catalog() -> list[dict[str, Any]]:

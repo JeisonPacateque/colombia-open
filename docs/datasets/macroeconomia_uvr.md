@@ -12,8 +12,10 @@ la República ya certificó por adelantado.
   <https://totoro.banrep.gov.co/sdmx/rest/data/BANREP.CIE,DF_UVR/COL.D.RVU.CRVU...../ALL/>.
 - **Licencia**: sin licencia abierta explícita; reproducción libre según el
   [aviso legal](https://www.banrep.gov.co/es/aviso-legal) del Banco, citando
-  la fuente y la fecha de consulta y sin alterar el contenido — ver
-  `docs/licenses/data_licenses.md`.
+  la fuente y la fecha de consulta y sin alterar el contenido. El mismo aviso
+  prohíbe el uso comercial o promocional de los contenidos del sitio sin
+  autorización previa, y **no aclara si eso cubre las estadísticas**: confírmalo
+  con el Banco antes de un uso comercial. Ver `docs/licenses/data_licenses.md`.
 - **Extractor**: `src/extractors/macroeconomia_uvr_extractor.py`.
 - **Filas esperadas**: 9877 (confirmado en vivo el 2026-12-29), 2000-01-01 a
   2027-01-15, sin huecos ni duplicados. Crece una fila por día.

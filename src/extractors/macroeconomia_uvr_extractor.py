@@ -95,8 +95,9 @@ REUSE_POLICY = ReusePolicy(
         "que no se altere su contenido, se indique la fuente y se mencione la "
         "fecha de consulta (ver refreshed_at_utc). No declara Creative "
         "Commons, y prohíbe el uso comercial o promocional de los contenidos "
-        "del sitio sin autorización previa del Banco. Ver "
-        "docs/licenses/data_licenses.md."
+        "del sitio sin autorización previa del Banco, sin aclarar si eso cubre "
+        "la información estadística: confirmar con el Banco antes de un uso "
+        "comercial. Ver docs/licenses/data_licenses.md."
     ),
 )
 

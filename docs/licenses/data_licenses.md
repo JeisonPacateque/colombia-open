@@ -112,6 +112,9 @@ que antes declara de libre reproducción. Quien vaya a darle un uso comercial
 debe confirmarlo con el Banco. La ficha `mtic-nvgq` de datos.gov.co declara
 CC BY-SA 4.0, pero es solo un enlace: no se toma como licencia de estos datos.
 
+Clasificación acordada con el mantenedor el 2026-12-30, en
+[#16](https://github.com/davidcasr/colombia-open/issues/16#issuecomment-8207945308).
+
 ## Fuente permanentemente caída
 
 Si una fuente deja de responder, el protocolo (antes de marcarla

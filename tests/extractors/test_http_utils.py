@@ -110,3 +110,15 @@ def test_get_json_adds_custom_headers_without_dropping_user_agent(monkeypatch):
     monkeypatch.setattr(http_utils.requests, "get", _fake_get)
     get_json("https://example.test", headers={"Accept": "application/json"})
     assert captured == {"User-Agent": http_utils.USER_AGENT, "Accept": "application/json"}
+
+
+def test_get_json_without_custom_headers_only_sends_user_agent(monkeypatch):
+    captured = {}
+
+    def _fake_get(*_args, **kwargs):
+        captured.update(kwargs["headers"])
+        return _FakeResponse(200, [])
+
+    monkeypatch.setattr(http_utils.requests, "get", _fake_get)
+    get_json("https://example.test")
+    assert captured == {"User-Agent": http_utils.USER_AGENT}

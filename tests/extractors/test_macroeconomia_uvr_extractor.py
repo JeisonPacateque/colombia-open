@@ -1,5 +1,7 @@
 import copy
 import datetime
+import hashlib
+import json
 from typing import Any
 
 import polars as pl
@@ -104,6 +106,13 @@ def test_extract_rows_rejects_an_unexpected_unit_multiplier(attributes):
         _extract_rows(payload)
 
 
+def test_extract_rows_rejects_unexpected_observation_dimensions():
+    payload = _payload()
+    payload["structure"]["dimensions"]["observation"][0]["id"] = "REF_AREA"
+    with pytest.raises(ValueError, match="dimensiones de observación"):
+        _extract_rows(payload)
+
+
 def test_extract_rows_rejects_more_than_one_series():
     payload = _payload()
     series = payload["dataSets"][0]["series"]
@@ -170,6 +179,33 @@ def test_extractor_dry_run_never_writes_staging(tmp_path, monkeypatch):
     assert result.dataframe.height == 3
     assert not (tmp_path / "staging" / "macroeconomia_uvr.csv").exists()
     assert not (tmp_path / "staging" / "macroeconomia_uvr.metadata.json").exists()
+
+
+def test_fetch_writes_the_raw_snapshot_with_its_hash(tmp_path, monkeypatch):
+    _isolate_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(uvr_module, "_fetch_payload", _payload)
+
+    result = MacroeconomiaUvrExtractor().fetch()
+
+    assert result.raw_snapshot_path is not None
+    raw_bytes = (tmp_path / result.raw_snapshot_path).read_bytes()
+    assert json.loads(raw_bytes) == _payload()
+    assert result.snapshot_hash == hashlib.sha256(raw_bytes).hexdigest()
+
+
+def test_fetch_notes_report_few_rows_and_skipped_rows(tmp_path, monkeypatch):
+    _isolate_paths(tmp_path, monkeypatch)
+    payload = _payload()
+    series = payload["dataSets"][0]["series"]["0:0:0:0:0:0:0:0:0"]
+    series["observations"]["1"] = ["NaN", 0]
+    monkeypatch.setattr(uvr_module, "_fetch_payload", lambda: payload)
+
+    result = MacroeconomiaUvrExtractor().fetch()
+
+    assert result.source_mode == "live"
+    assert result.dataframe.height == 2
+    assert any("solo 3 filas" in note for note in result.notes)
+    assert any("1 filas se descartaron" in note for note in result.notes)
 
 
 def test_fetch_asks_for_json_explicitly(tmp_path, monkeypatch):

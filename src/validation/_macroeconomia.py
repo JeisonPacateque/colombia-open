@@ -89,8 +89,8 @@ def validate_macroeconomia_uvr(
     *,
     references: dict[str, set[str]] | None = None,
 ) -> ValidationResult:
-    # `references` no aplica (serie nacional) — ver validate_macroeconomia_trm.
-    del references
+    # `references` no se usa (serie nacional): se acepta porque core.py llama a
+    # todos los validadores con la misma firma.
     errors: list[str] = []
     warnings: list[str] = []
 

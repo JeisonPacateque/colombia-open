@@ -4,6 +4,7 @@ import polars as pl
 import pytest
 
 from src.validation import validate_macroeconomia_trm, validate_macroeconomia_uvr
+from src.validation._constants import EXPECTED_MACROECONOMIA_UVR_MIN_COUNT
 
 
 def _trm_df() -> pl.DataFrame:
@@ -95,6 +96,16 @@ def _uvr_df() -> pl.DataFrame:
     )
 
 
+def _daily_uvr_df(days: int) -> pl.DataFrame:
+    start = datetime.date(2000, 1, 1)
+    return pl.DataFrame(
+        {
+            "fecha": [start + datetime.timedelta(days=n) for n in range(days)],
+            "uvr": [100.0 + n * 0.01 for n in range(days)],
+        }
+    )
+
+
 def test_validate_uvr_ok():
     result = validate_macroeconomia_uvr(_uvr_df())
     assert result.status == "ok"
@@ -126,10 +137,12 @@ def test_validate_uvr_detects_duplicate_fecha():
 
 def test_validate_uvr_detects_non_positive_and_null_values():
     result = validate_macroeconomia_uvr(
-        _uvr_df().with_columns(pl.Series("uvr", [422.8691, 0.0, None]))
+        pl.concat(
+            [_uvr_df(), _uvr_df().tail(1).with_columns(fecha=datetime.date(2027, 1, 3))]
+        ).with_columns(pl.Series("uvr", [422.8691, 0.0, -1.0, None]))
     )
     assert result.status == "error"
-    assert any("> 0" in e for e in result.errors)
+    assert any("> 0, 2 filas" in e for e in result.errors)
     assert any("uvr es nulo" in e for e in result.errors)
 
 
@@ -189,6 +202,24 @@ def test_validate_uvr_missing_columns_is_error_not_traceback():
     result = validate_macroeconomia_uvr(pl.DataFrame({"fecha": []}))
     assert result.status == "error"
     assert any("faltan columnas" in e for e in result.errors)
+
+
+def test_validate_uvr_live_with_the_full_history_is_ok():
+    # Tamaño real de la serie (2026-12-29), escrito a mano: si el mínimo
+    # subiera por encima, este test debe fallar antes que el build.
+    df = _daily_uvr_df(9_877)
+    metadata = {"source_mode": "live", "refreshed_at_utc": "2026-12-29T00:00:00+00:00"}
+    result = validate_macroeconomia_uvr(df, metadata)
+    assert result.status == "ok"
+    assert result.errors == []
+    assert result.warnings == []
+
+
+def test_validate_uvr_live_minimum_count_is_inclusive():
+    metadata = {"source_mode": "live"}
+    minimum = _daily_uvr_df(EXPECTED_MACROECONOMIA_UVR_MIN_COUNT)
+    assert validate_macroeconomia_uvr(minimum, metadata).status == "ok"
+    assert validate_macroeconomia_uvr(minimum.head(-1), metadata).status == "error"
 
 
 def test_validate_uvr_live_with_too_few_rows_is_error():

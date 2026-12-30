@@ -250,6 +250,16 @@ def test_fetch_falls_back_when_an_observation_has_no_period(tmp_path, monkeypatc
     assert MacroeconomiaUvrExtractor().fetch().source_mode == "fallback"
 
 
+@pytest.mark.parametrize("value", [["422.9195"], {"valor": "422.9195"}])
+def test_fetch_falls_back_when_a_value_is_not_a_scalar(tmp_path, monkeypatch, value):
+    _isolate_paths(tmp_path, monkeypatch)
+    payload = _payload()
+    series = payload["dataSets"][0]["series"]["0:0:0:0:0:0:0:0:0"]
+    series["observations"]["1"] = [value, 0]
+    monkeypatch.setattr(uvr_module, "_fetch_payload", lambda: payload)
+    assert MacroeconomiaUvrExtractor().fetch().source_mode == "fallback"
+
+
 def test_fetch_propagates_unexpected_bugs_instead_of_hiding_as_fallback(monkeypatch):
     def _broken() -> None:
         raise AttributeError("bug de programación simulado, no una falla de red")

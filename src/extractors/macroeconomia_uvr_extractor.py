@@ -41,8 +41,7 @@ repo. Ver `.claude/rules/extractors.md` §6.
 from __future__ import annotations
 
 import json
-import math
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -103,7 +102,8 @@ REUSE_POLICY = ReusePolicy(
 
 # Qué cae a fallback: problemas de la FUENTE (red caída, HTTP 4xx/5xx tras
 # reintentos, página HTML en vez de JSON, SDMX-JSON con forma inesperada —
-# incluida una observación que apunta a una fecha inexistente, IndexError).
+# incluida una observación que apunta a una fecha inexistente, IndexError, o
+# un valor que es una lista u objeto, ComputeError de Polars).
 # Un bug de programación real debe reventar. Ver `.claude/rules/extractors.md` §1.
 EXPECTED_FETCH_FAILURES: tuple[type[Exception], ...] = (
     RequestException,
@@ -111,6 +111,7 @@ EXPECTED_FETCH_FAILURES: tuple[type[Exception], ...] = (
     IndexError,
     ValueError,
     TypeError,
+    pl.exceptions.ComputeError,
 )
 
 # Fallback mínimo para desarrollo offline / CI sin red. NUNCA se publica.
@@ -123,11 +124,6 @@ MACROECONOMIA_UVR_FALLBACK_DATA: list[dict[str, Any]] = [
     {"fecha": "2027-01-01", "uvr": "422.9195"},
     {"fecha": "2027-01-02", "uvr": "422.9699"},
 ]
-
-_SCHEMA = {
-    "fecha": pl.Date,
-    "uvr": pl.Float64,
-}
 
 
 def _extract_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
@@ -162,33 +158,24 @@ def _extract_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
     periods = [value["id"] for value in dimensions["observation"][0]["values"]]
 
     (data_set,) = payload["dataSets"]
-    (series_key,) = data_set["series"]
-    observations = data_set["series"][series_key]["observations"]
+    (series,) = data_set["series"].values()
     return [
-        {"fecha": periods[int(position)], "uvr": observations[position][0]}
-        for position in observations
+        {"fecha": periods[int(position)], "uvr": observation[0]}
+        for position, observation in series["observations"].items()
     ]
 
 
-def _build_record(row: dict[str, Any]) -> dict[str, Any]:
-    """Puede lanzar (KeyError/ValueError/TypeError) si a esta fila le falta
-    un campo indispensable o no parsea. `_normalize()` lo atrapa por fila."""
-    uvr = float(row["uvr"])
-    if not math.isfinite(uvr):  # float("NaN") no lanza
-        raise ValueError(f"uvr no es un número finito: {row['uvr']!r}")
-    return {"fecha": date.fromisoformat(row["fecha"]), "uvr": uvr}
-
-
 def _normalize(rows: list[dict[str, Any]]) -> tuple[pl.DataFrame, int]:
-    records: list[dict[str, Any]] = []
-    skipped = 0
-    for row in rows:
-        try:
-            records.append(_build_record(row))
-        except (KeyError, ValueError, TypeError):
-            skipped += 1
-    df = pl.DataFrame(records, schema=_SCHEMA)
-    return df.sort("fecha"), skipped
+    """Convierte las filas a `fecha` (Date) y `uvr` (Float64), y descarta,
+    contándolas, las que no tienen fecha o valor, o no parsean. Trabaja por
+    columnas: `strict=False` deja en nulo lo que no parsea, y `is_finite()`
+    descarta NaN e infinito."""
+    df = pl.DataFrame(rows, schema={"fecha": pl.String, "uvr": pl.String}).with_columns(
+        pl.col("fecha").str.to_date("%Y-%m-%d", strict=False),
+        pl.col("uvr").cast(pl.Float64, strict=False),
+    )
+    valid = df.filter(pl.col("fecha").is_not_null() & pl.col("uvr").is_finite())
+    return valid.sort("fecha"), df.height - valid.height
 
 
 def _fetch_payload() -> dict[str, Any]:

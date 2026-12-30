@@ -1,7 +1,9 @@
 import polars as pl
 import pytest
 
+from src.extractors.rethus_extractor import PAGE_SIZE
 from src.validation import validate_rethus
+from src.validation._constants import EXPECTED_RETHUS_MIN_COUNT
 
 
 def _df() -> pl.DataFrame:
@@ -29,9 +31,20 @@ def test_ok():
 
 
 def test_detects_duplicate_primary_key():
-    result = validate_rethus(pl.concat([_df(), _df().head(1)]))
+    # Misma clave con otra cifra: es duplicado aunque la fila no sea idéntica.
+    repeated = _df().head(1).with_columns(numero_registros=pl.lit(1, pl.Int64))
+    result = validate_rethus(pl.concat([_df(), repeated]))
     assert result.status == "error"
     assert any("clave primaria" in e for e in result.errors)
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [("tipo_programa", "ESPECIALIZACIÓN"), ("cod_perfil", "P01"), ("anio", 2024)],
+)
+def test_rows_differing_in_one_key_column_are_not_duplicates(column, value):
+    other = _df().head(1).with_columns(pl.lit(value).cast(_df().schema[column]).alias(column))
+    assert validate_rethus(pl.concat([_df(), other])).errors == []
 
 
 @pytest.mark.parametrize(
@@ -79,6 +92,11 @@ def test_live_with_too_few_rows_is_error():
     result = validate_rethus(_df(), {"source_mode": "live"})
     assert result.status == "error"
     assert any("incompleto" in e for e in result.errors)
+
+
+def test_min_count_detects_a_lost_last_page():
+    # 267812 filas son 5 páginas completas más una parcial.
+    assert EXPECTED_RETHUS_MIN_COUNT > 5 * PAGE_SIZE
 
 
 def test_fallback_adds_warning():

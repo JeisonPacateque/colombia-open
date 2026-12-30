@@ -3,6 +3,7 @@ from typing import Any
 
 import polars as pl
 import pytest
+import requests
 
 import src.extractors.base as base_module
 import src.extractors.rethus_extractor as module
@@ -11,6 +12,7 @@ from src.extractors.rethus_extractor import (
     RethusExtractor,
     _normalize,
 )
+from src.validation import validate_rethus
 
 
 def _row(**overrides: str) -> dict[str, str]:
@@ -99,14 +101,14 @@ def test_normalize_empty_input_returns_empty_frame_with_schema():
 def test_fallback_sample_is_valid():
     df, skipped = _normalize(RETHUS_FALLBACK_DATA)
     assert skipped == 0
-    assert df["cod_dpto"].str.len_chars().eq(2).all()
-    assert df["cod_mpio"].str.len_chars().eq(5).all()
-    key = ["cod_mpio", "tipo_programa", "cod_perfil", "anio"]
-    assert df.select(key).unique().height == df.height
+    assert validate_rethus(df).errors == []
 
 
-def test_fetch_requests_every_page_in_stable_order(data_dirs, monkeypatch):
-    source = [_row(ano_inscripcion=str(year)) for year in range(2011, 2016)]
+# Con 4 filas el total es múltiplo exacto de la página: termina con una vacía.
+@pytest.mark.parametrize("total", [4, 5])
+def test_fetch_requests_every_page_in_stable_order(data_dirs, monkeypatch, total):
+    years = list(range(2011, 2011 + total))
+    source = [_row(ano_inscripcion=str(year)) for year in years]
     calls: list[dict[str, Any]] = []
 
     def fake_get_json(url: str, *, params: dict[str, Any], timeout: int) -> list[dict[str, str]]:
@@ -119,7 +121,7 @@ def test_fetch_requests_every_page_in_stable_order(data_dirs, monkeypatch):
     result = RethusExtractor().fetch()
 
     assert result.source_mode == "live"
-    assert result.dataframe["anio"].to_list() == [2011, 2012, 2013, 2014, 2015]
+    assert result.dataframe["anio"].to_list() == years
     assert [call["$offset"] for call in calls] == [0, 2, 4]
     assert all(call["$order"] == ":id" for call in calls)
 
@@ -166,19 +168,50 @@ def test_fetch_rejects_format_change_with_same_columns(data_dirs, monkeypatch):
 
 
 def test_fetch_tolerates_and_reports_a_few_bad_rows(data_dirs, monkeypatch):
-    _serve(monkeypatch, [_row() for _ in range(199)] + [_row(numeroregistros="x")])
+    # Socrata omite las claves nulas: una ausencia aislada no es otro esquema.
+    incomplete = _row()
+    del incomplete["codigo_perfil"]
+    _serve(monkeypatch, [_row()] * 198 + [_row(numeroregistros="x"), incomplete])
     result = RethusExtractor().fetch()
     assert result.source_mode == "live"
-    assert result.dataframe.height == 199
-    assert any("1 filas se descartaron" in note for note in result.notes)
+    assert result.dataframe.height == 198
+    assert any("2 filas se descartaron" in note for note in result.notes)
 
 
-@pytest.mark.parametrize("payload", [[], {"message": "error"}, [None]])
-def test_fetch_falls_back_on_malformed_payload(data_dirs, monkeypatch, payload):
+def test_fetch_falls_back_above_the_skipped_rows_limit(data_dirs, monkeypatch):
+    _serve(monkeypatch, [_row()] * 98 + [_row(numeroregistros="x")] * 2)
+    result = RethusExtractor().fetch()
+    assert result.source_mode == "fallback"
+    assert "2 de 100 filas no parsean" in result.source_detail
+
+
+@pytest.mark.parametrize(
+    ("payload", "reason", "snapshots"),
+    [
+        ([], "0 filas", 1),
+        ([None], "no devolvió una lista de registros", 1),
+        # No es una lista: se rechaza antes de guardar un crudo sin sentido.
+        ({"message": "error"}, "no devolvió una lista de registros", 0),
+    ],
+)
+def test_fetch_falls_back_on_malformed_payload(data_dirs, monkeypatch, payload, reason, snapshots):
     _serve(monkeypatch, payload)
     result = RethusExtractor().fetch()
     assert result.source_mode == "fallback"
+    assert reason in result.source_detail
     assert result.dataframe.height == len(RETHUS_FALLBACK_DATA)
+    assert len(list((data_dirs / "raw").glob("*.json"))) == snapshots
+
+
+def test_fetch_falls_back_when_the_network_fails(data_dirs, monkeypatch):
+    def no_network(*args: Any, **kwargs: Any) -> None:
+        raise requests.ConnectionError("sin red")
+
+    monkeypatch.setattr(module, "get_json", no_network)
+    result = RethusExtractor().fetch()
+    assert result.source_mode == "fallback"
+    assert "sin red" in result.source_detail
+    assert not list((data_dirs / "raw").glob("*.json"))
 
 
 def test_fetch_propagates_unexpected_bugs_instead_of_hiding_as_fallback(monkeypatch):
@@ -197,3 +230,13 @@ def test_extractor_dry_run_never_writes_staging(data_dirs, monkeypatch):
     assert result.source_mode == "live"
     assert not (data_dirs / "staging" / "rethus.csv").exists()
     assert not (data_dirs / "staging" / "rethus.metadata.json").exists()
+
+
+def test_extractor_run_writes_staging_csv_and_metadata(data_dirs, monkeypatch):
+    _serve(monkeypatch, [_row()])
+    RethusExtractor().run()
+    csv = pl.read_csv(data_dirs / "staging" / "rethus.csv", infer_schema=False)
+    assert csv["cod_mpio"].to_list() == ["05120"]
+    metadata = json.loads((data_dirs / "staging" / "rethus.metadata.json").read_text("utf-8"))
+    assert metadata["source_mode"] == "live"
+    assert metadata["record_count"] == 1

@@ -6,9 +6,8 @@ inscrito en el Registro Único Nacional del Talento Humano en Salud
 **residencia** y año, 2011-2025.
 
 - **Fuente**: Ministerio de Salud y Protección Social (MinSalud) —
-  "Registro Único Nacional del Talento Humano en Salud - Rethus"
-  (`my8c-6xkk`), vía la API Socrata de datos.gov.co:
-  <https://www.datos.gov.co/resource/my8c-6xkk.json>.
+  ["Registro Único Nacional del Talento Humano en Salud - Rethus"](https://www.datos.gov.co/resource/my8c-6xkk.json),
+  vía la API Socrata de datos.gov.co.
 - **Licencia**: CC BY-SA 4.0 (explícita en el portal, atribución a
   MinSalud) — ver `docs/licenses/data_licenses.md`.
 - **Extractor**: `src/extractors/rethus_extractor.py`.

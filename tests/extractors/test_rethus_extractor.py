@@ -7,7 +7,7 @@ import pytest
 import src.extractors.base as base_module
 import src.extractors.rethus_extractor as module
 from src.extractors.rethus_extractor import (
-    FALLBACK_DATA,
+    RETHUS_FALLBACK_DATA,
     RethusExtractor,
     _normalize,
 )
@@ -97,7 +97,7 @@ def test_normalize_empty_input_returns_empty_frame_with_schema():
 
 
 def test_fallback_sample_is_valid():
-    df, skipped = _normalize(FALLBACK_DATA)
+    df, skipped = _normalize(RETHUS_FALLBACK_DATA)
     assert skipped == 0
     assert df["cod_dpto"].str.len_chars().eq(2).all()
     assert df["cod_mpio"].str.len_chars().eq(5).all()
@@ -178,7 +178,7 @@ def test_fetch_falls_back_on_malformed_payload(data_dirs, monkeypatch, payload):
     _serve(monkeypatch, payload)
     result = RethusExtractor().fetch()
     assert result.source_mode == "fallback"
-    assert result.dataframe.height == len(FALLBACK_DATA)
+    assert result.dataframe.height == len(RETHUS_FALLBACK_DATA)
 
 
 def test_fetch_propagates_unexpected_bugs_instead_of_hiding_as_fallback(monkeypatch):
@@ -191,7 +191,7 @@ def test_fetch_propagates_unexpected_bugs_instead_of_hiding_as_fallback(monkeypa
 
 
 def test_extractor_dry_run_never_writes_staging(data_dirs, monkeypatch):
-    _serve(monkeypatch, FALLBACK_DATA)
+    _serve(monkeypatch, RETHUS_FALLBACK_DATA)
     result = RethusExtractor().run(dry_run=True)
     assert result.dataset == "rethus"
     assert result.source_mode == "live"

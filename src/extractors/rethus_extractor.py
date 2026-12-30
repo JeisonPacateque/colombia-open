@@ -3,12 +3,11 @@ Registro Único Nacional del Talento Humano en Salud (RETHUS), fuente
 Ministerio de Salud y Protección Social (MinSalud).
 
 Fuente primaria: API Socrata de datos.gov.co, dataset "Registro Único
-Nacional del Talento Humano en Salud - Rethus" (id `my8c-6xkk`). Licencia
-CC BY-SA 4.0, atribución MinSalud. Confirmado en vivo el 2026-12-30: 267812
-filas ya agregadas por (año, perfil profesional, municipio de residencia),
-2011-2025, con `numeroregistros` como conteo.
-
-https://www.datos.gov.co/resource/my8c-6xkk.json
+Nacional del Talento Humano en Salud - Rethus"
+(https://www.datos.gov.co/resource/my8c-6xkk.json). Licencia CC BY-SA 4.0,
+atribución MinSalud. Confirmado en vivo el 2026-12-30: 267812 filas ya
+agregadas por (año, perfil profesional, municipio de residencia), 2011-2025,
+con `numeroregistros` como conteo.
 
 **La serie cambió después de v0.20.0.** El 2026-12-29 MinSalud republicó
 este mismo recurso con otra estructura: desaparecieron `origentitulo` y
@@ -126,7 +125,7 @@ def _sample_row(
 # Fallback mínimo para desarrollo offline / CI sin red. NUNCA se publica.
 # Filas reales observadas en la fuente (2026-12-30), con códigos de municipio
 # sin cero inicial y una fila con 0 registros.
-FALLBACK_DATA: list[dict[str, Any]] = [
+RETHUS_FALLBACK_DATA: list[dict[str, Any]] = [
     _sample_row("2025", "UNIVERSITARIA", "MEDICINA", "P07", "5001", "Antioquia/Medellín", "16475"),
     _sample_row(
         "2025", "UNIVERSITARIA", "MEDICINA", "P07", "8001", "Atlántico/Barranquilla", "8508"
@@ -279,7 +278,7 @@ class RethusExtractor(BaseExtractor):
                 notes=notes,
             )
         except EXPECTED_FETCH_FAILURES as exc:
-            df, _skipped = _normalize(FALLBACK_DATA)
+            df, _skipped = _normalize(RETHUS_FALLBACK_DATA)
             fallback_notes = [
                 "source_mode=fallback: dataset de muestra para desarrollo offline, NO se publica."
             ]

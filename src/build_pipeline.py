@@ -4,11 +4,12 @@ Uso, desde la raíz del repo (siempre como módulo, nunca como script suelto,
 así `src` se resuelve como paquete sin manipular `sys.path`):
 
     python -m src.build_pipeline                # todo (== `make build`)
-    python -m src.build_pipeline --only rethus  # una fuente (== `make build ONLY=rethus`)
+    python -m src.build_pipeline --only macroeconomia_trm  # una fuente (== `make build ONLY=...`)
 
 `--only` es para trabajar en una fuente sin volver a descargar las demás:
 conserva sus entradas del catálogo y lee de `data/normalized/` los datasets
-de los que depende. Lo que se publica sale siempre del build completo.
+de los que depende. En un clon nuevo, donde esa carpeta no existe, parte del
+bundle del último release. Lo que se publica sale siempre del build completo.
 
 Para agregar una fuente nueva al pipeline: importa su extractor y agrega un
 `Source` a `SOURCES`. El validador se toma de `src.validation.VALIDATORS`.
@@ -17,6 +18,7 @@ Para agregar una fuente nueva al pipeline: importa su extractor y agrega un
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -25,6 +27,9 @@ from typing import Any
 
 import polars as pl
 
+from colombia_open.data_manager import download_and_cache_bundle
+from colombia_open.exceptions import ColombiaOpenCacheError
+from src.builders._shared import CATALOG_PATH, NORMALIZED_DIR
 from src.builders.catalog import (
     build_catalog_entry,
     merge_catalog_entries,
@@ -70,12 +75,9 @@ from src.extractors.rethus_extractor import RethusExtractor
 from src.registry import load_registry
 from src.validation import VALIDATORS
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-NORMALIZED_DIR = ROOT_DIR / "data" / "normalized"
-
 
 class BuildError(Exception):
-    """El build no puede empezar: dataset desconocido o dependencia sin construir."""
+    """El build no puede empezar: dataset desconocido o faltan los datos de partida."""
 
 
 @dataclass(frozen=True)
@@ -172,6 +174,27 @@ def _select_source(dataset: str) -> Source:
     raise BuildError(f"No existe el dataset '{dataset}'. Disponibles: {available}")
 
 
+def _seed_from_release() -> None:
+    """Llena `data/normalized/` con el último release si aún no tiene catálogo.
+
+    El catálogo se copia al final: si la copia se interrumpe, la próxima
+    corrida empieza de nuevo en vez de dar por buenos unos datos a medias.
+    """
+    if CATALOG_PATH.exists():
+        return
+    print("No hay catálogo local: se parte del bundle del último release.")
+    try:
+        bundle = download_and_cache_bundle()
+    except ColombiaOpenCacheError as exc:
+        raise BuildError(f"No se pudo obtener el bundle del último release. {exc}") from exc
+    NORMALIZED_DIR.mkdir(parents=True, exist_ok=True)
+    for pattern in ("*.parquet", "*.json"):
+        for path in bundle.glob(pattern):
+            if path.name != CATALOG_PATH.name and not path.name.startswith("_"):
+                shutil.copyfile(path, NORMALIZED_DIR / path.name)
+    shutil.copyfile(bundle / CATALOG_PATH.name, CATALOG_PATH)
+
+
 def _load_dependencies(source: Source) -> dict[str, pl.DataFrame]:
     """Lee de `data/normalized/` lo que `source` necesita de otras fuentes."""
     dependencies = sorted(source.dependencies())
@@ -224,6 +247,7 @@ def build(only: str | None = None) -> list[dict[str, Any]]:
     """
     if only is not None:
         source = _select_source(only)
+        _seed_from_release()
         dependencies = _load_dependencies(source)
         entries, _ = _build_source(source, dependencies)
         write_dataset_catalog(merge_catalog_entries(read_dataset_catalog(), entries))

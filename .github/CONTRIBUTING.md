@@ -68,9 +68,13 @@ pre-commit install    # ruff + chequeos antes de cada commit
    build completo:
 
    ```bash
-   make build ONLY=municipios   # solo si aún no tienes data/normalized/
-   make check ONLY=rethus       # el dataset que cambiaste
+   make check ONLY=macroeconomia_trm   # el dataset que cambiaste
    ```
+
+   La primera vez descarga el bundle del último release (~140 MB) para tener
+   el resto del catálogo. La fuente debe quedar en `live`: pega en la PR la
+   línea del build, p. ej. `[OK ] macroeconomia_trm: 8415 filas (live)`. El CI de las
+   PRs no falla si una fuente cae a `fallback`.
 
 3. Abre la PR contra `main` y completa la plantilla. Enlaza el issue con
    `Closes #123`.

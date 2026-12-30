@@ -12,6 +12,7 @@ from typing import Any
 import polars as pl
 import pytest
 
+from colombia_open.exceptions import ColombiaOpenCacheError
 from src import build_pipeline
 from src.build_pipeline import SOURCES, BuildError, Output, Source, build, main
 from src.builders import catalog
@@ -77,8 +78,27 @@ def pipeline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str,
     )
     monkeypatch.setattr(build_pipeline, "VALIDATORS", dict.fromkeys(names, validate))
     monkeypatch.setattr(build_pipeline, "NORMALIZED_DIR", tmp_path)
+    monkeypatch.setattr(build_pipeline, "CATALOG_PATH", tmp_path / "dataset_catalog.json")
     monkeypatch.setattr(catalog, "CATALOG_PATH", tmp_path / "dataset_catalog.json")
+
+    def no_download() -> Path:
+        raise AssertionError("no debería descargar el bundle")
+
+    monkeypatch.setattr(build_pipeline, "download_and_cache_bundle", no_download)
     return calls
+
+
+@pytest.fixture
+def bundle(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Bundle de un release que trae `municipios`, pero no `municipios_geometria`."""
+    path = tmp_path_factory.mktemp("bundle")
+    pl.DataFrame({"cod_mpio": ["05001"]}).write_parquet(path / "municipios.parquet")
+    (path / "municipios.json").write_text("[]", "utf-8")
+    (path / "_sha256.json").write_text("{}", "utf-8")
+    entry = {"dataset": "municipios", "origin": "release"}
+    (path / "dataset_catalog.json").write_text(json.dumps({"datasets": [entry]}), "utf-8")
+    monkeypatch.setattr(build_pipeline, "download_and_cache_bundle", lambda: path)
+    return path
 
 
 def _catalog(tmp_path: Path) -> dict[str, dict[str, Any]]:
@@ -141,17 +161,47 @@ def test_only_validates_against_normalized_references(pipeline: list[Any], tmp_p
     assert entry["errors"] == ["huérfano 05001"]
 
 
-def test_only_without_dependencies_works_from_scratch(pipeline: list[Any], tmp_path: Path) -> None:
-    build(only="municipios")
-    assert list(_catalog(tmp_path)) == ["municipios"]
+def test_only_starts_from_the_release_bundle_in_a_fresh_clone(
+    pipeline: list[Any], bundle: Path, tmp_path: Path
+) -> None:
+    before = (bundle / "dataset_catalog.json").read_bytes()
+
+    [entry] = build(only="municipios_geometria")
+
+    assert entry["validation_status"] == "ok"
+    assert [name for name, _ in pipeline] == ["municipios_geometria"]
+    result = _catalog(tmp_path)
+    assert list(result) == ["municipios", "municipios_geometria"]
+    assert result["municipios"]["origin"] == "release"
+    assert (tmp_path / "municipios.json").exists()
+    assert not (tmp_path / "_sha256.json").exists()
+    # El caché de la librería no se toca: se copia, no se escribe encima.
+    assert (bundle / "dataset_catalog.json").read_bytes() == before
+
+
+def test_only_reports_a_bundle_that_cannot_be_downloaded(
+    pipeline: list[Any], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def offline() -> Path:
+        raise ColombiaOpenCacheError("sin red")
+
+    monkeypatch.setattr(build_pipeline, "download_and_cache_bundle", offline)
+    assert main(["--only", "municipios"]) == 2
+    assert "sin red" in capsys.readouterr().err
+    assert pipeline == []
+
+
+def test_full_build_never_uses_the_bundle(pipeline: list[Any]) -> None:
+    build()  # `pipeline` hace fallar cualquier descarga del bundle
+    assert len(pipeline) == 3
 
 
 def test_only_fails_before_extracting_if_a_dependency_is_missing(
-    pipeline: list[Any], capsys: pytest.CaptureFixture[str]
+    pipeline: list[Any], bundle: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert main(["--only", "infraestructura_poi"]) == 2
     err = capsys.readouterr().err
-    assert "--only municipios\n" in err
+    assert "--only municipios\n" not in err
     assert "--only municipios_geometria\n" in err
     assert pipeline == []
 

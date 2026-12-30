@@ -61,7 +61,7 @@ docs/datasets/{name}.md   # un doc por dataset publicado
 ```bash
 make bootstrap    # una vez: crea .venv con uv, instala extras pipeline+dev
 make build        # extract -> normalize -> validate -> data/normalized/
-make build ONLY=rethus  # solo esa fuente; conserva el resto del catálogo
+make build ONLY=macroeconomia_trm  # solo esa fuente; conserva el resto del catálogo
 make test         # pytest
 make lint         # ruff check
 make format-check # ruff format --check

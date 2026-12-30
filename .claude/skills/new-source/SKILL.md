@@ -132,7 +132,7 @@ Como mínimo (ver los tests de `divipola` como plantilla):
 4. **Notebook de ejemplo — obligatorio, mismo PR que el dataset.**
    `examples/notebooks/NN_{dataset}.ipynb` (siguiente número libre) +
    su fila con badge de Colab en `examples/notebooks/README.md`. Usa el
-   notebook más reciente como plantilla (`13_salud_talento_humano.ipynb`,
+   notebook más reciente como plantilla (`13_rethus.ipynb`,
    `14_agro_eva.ipynb`): intro con la advertencia principal del dataset →
    setup `!pip install -q colombia-open` → carga con
    `hub.load_polars("{dataset}")` → esquema resumido → 2-4 análisis reales

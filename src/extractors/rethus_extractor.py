@@ -10,12 +10,13 @@ filas ya agregadas por (año, perfil profesional, municipio de residencia),
 
 https://www.datos.gov.co/resource/my8c-6xkk.json
 
-**Reemplaza al dataset `rethus`.** El 2026-12-29 MinSalud republicó este
-mismo recurso con otra estructura: desaparecieron `origentitulo` y
+**La serie cambió después de v0.20.0.** El 2026-12-29 MinSalud republicó
+este mismo recurso con otra estructura: desaparecieron `origentitulo` y
 `tipoinstitucion`, y `numeroregistros` pasó de parecer los registros nuevos
-de cada año a parecer el personal existente en cada año. Como la cifra mide
-otra cosa, se publica con otro nombre y no como una versión nueva de
-`rethus` (issue #65). Ver `docs/datasets/salud_talento_humano.md`.
+de cada año a parecer el personal existente en cada año. Por eso la columna
+del año se llama `anio` y ya no `anio_registro`: el código escrito para la
+serie anterior falla en vez de dar resultados equivocados (issue #65). Ver
+`docs/datasets/rethus.md`.
 
 Particularidades de la fuente:
 
@@ -26,7 +27,7 @@ Particularidades de la fuente:
   describe la cifra como una estimación.
 
 Se invoca siempre como módulo, nunca como script suelto:
-`python -m src.extractors.salud_talento_humano_extractor` desde la raíz del
+`python -m src.extractors.rethus_extractor` desde la raíz del
 repo. Ver `.claude/rules/extractors.md` §6.
 """
 
@@ -54,7 +55,7 @@ from src.extractors.base import (
 )
 from src.extractors.http_utils import get_json
 
-DATASET_NAME = "salud_talento_humano"
+DATASET_NAME = "rethus"
 SOURCE_URL = "https://www.datos.gov.co/resource/my8c-6xkk.json"
 SOURCE_NAME = (
     "Ministerio de Salud y Protección Social (MinSalud) — Registro Único "
@@ -231,7 +232,7 @@ def _fetch_all_rows() -> list[dict[str, Any]]:
     return rows
 
 
-class SaludTalentoHumanoExtractor(BaseExtractor):
+class RethusExtractor(BaseExtractor):
     @property
     def dataset_name(self) -> str:
         return DATASET_NAME
@@ -308,6 +309,6 @@ class SaludTalentoHumanoExtractor(BaseExtractor):
 
 
 if __name__ == "__main__":
-    extractor = SaludTalentoHumanoExtractor()
+    extractor = RethusExtractor()
     outcome = extractor.run()
     print(f"[{DATASET_NAME}] source_mode={outcome.source_mode} rows={outcome.dataframe.height}")

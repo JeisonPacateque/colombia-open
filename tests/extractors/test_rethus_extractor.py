@@ -5,10 +5,10 @@ import polars as pl
 import pytest
 
 import src.extractors.base as base_module
-import src.extractors.salud_talento_humano_extractor as module
-from src.extractors.salud_talento_humano_extractor import (
+import src.extractors.rethus_extractor as module
+from src.extractors.rethus_extractor import (
     FALLBACK_DATA,
-    SaludTalentoHumanoExtractor,
+    RethusExtractor,
     _normalize,
 )
 
@@ -116,7 +116,7 @@ def test_fetch_requests_every_page_in_stable_order(data_dirs, monkeypatch):
     monkeypatch.setattr(module, "PAGE_SIZE", 2)
     monkeypatch.setattr(module, "get_json", fake_get_json)
 
-    result = SaludTalentoHumanoExtractor().fetch()
+    result = RethusExtractor().fetch()
 
     assert result.source_mode == "live"
     assert result.dataframe["anio"].to_list() == [2011, 2012, 2013, 2014, 2015]
@@ -126,7 +126,7 @@ def test_fetch_requests_every_page_in_stable_order(data_dirs, monkeypatch):
 
 def test_fetch_live_writes_raw_snapshot_with_its_hash(data_dirs, monkeypatch):
     _serve(monkeypatch, [_row()])
-    result = SaludTalentoHumanoExtractor().fetch()
+    result = RethusExtractor().fetch()
     assert result.source_mode == "live"
     assert result.raw_snapshot_path is not None
     raw = (data_dirs / result.raw_snapshot_path).read_bytes()
@@ -148,7 +148,7 @@ def test_fetch_rejects_schema_change_and_keeps_the_evidence(data_dirs, monkeypat
     }
     _serve(monkeypatch, [old_row])
 
-    result = SaludTalentoHumanoExtractor().fetch()
+    result = RethusExtractor().fetch()
 
     assert result.source_mode == "fallback"
     assert "faltan columnas: ano_inscripcion, tipo_programa" in result.source_detail
@@ -160,14 +160,14 @@ def test_fetch_rejects_schema_change_and_keeps_the_evidence(data_dirs, monkeypat
 
 def test_fetch_rejects_format_change_with_same_columns(data_dirs, monkeypatch):
     _serve(monkeypatch, [_row(codigo_divipola_municipio="05120 - CÁCERES")] * 3)
-    result = SaludTalentoHumanoExtractor().fetch()
+    result = RethusExtractor().fetch()
     assert result.source_mode == "fallback"
     assert "3 de 3 filas no parsean" in result.source_detail
 
 
 def test_fetch_tolerates_and_reports_a_few_bad_rows(data_dirs, monkeypatch):
     _serve(monkeypatch, [_row() for _ in range(199)] + [_row(numeroregistros="x")])
-    result = SaludTalentoHumanoExtractor().fetch()
+    result = RethusExtractor().fetch()
     assert result.source_mode == "live"
     assert result.dataframe.height == 199
     assert any("1 filas se descartaron" in note for note in result.notes)
@@ -176,7 +176,7 @@ def test_fetch_tolerates_and_reports_a_few_bad_rows(data_dirs, monkeypatch):
 @pytest.mark.parametrize("payload", [[], {"message": "error"}, [None]])
 def test_fetch_falls_back_on_malformed_payload(data_dirs, monkeypatch, payload):
     _serve(monkeypatch, payload)
-    result = SaludTalentoHumanoExtractor().fetch()
+    result = RethusExtractor().fetch()
     assert result.source_mode == "fallback"
     assert result.dataframe.height == len(FALLBACK_DATA)
 
@@ -187,13 +187,13 @@ def test_fetch_propagates_unexpected_bugs_instead_of_hiding_as_fallback(monkeypa
 
     monkeypatch.setattr(module, "_fetch_all_rows", broken)
     with pytest.raises(AttributeError):
-        SaludTalentoHumanoExtractor().fetch()
+        RethusExtractor().fetch()
 
 
 def test_extractor_dry_run_never_writes_staging(data_dirs, monkeypatch):
     _serve(monkeypatch, FALLBACK_DATA)
-    result = SaludTalentoHumanoExtractor().run(dry_run=True)
-    assert result.dataset == "salud_talento_humano"
+    result = RethusExtractor().run(dry_run=True)
+    assert result.dataset == "rethus"
     assert result.source_mode == "live"
-    assert not (data_dirs / "staging" / "salud_talento_humano.csv").exists()
-    assert not (data_dirs / "staging" / "salud_talento_humano.metadata.json").exists()
+    assert not (data_dirs / "staging" / "rethus.csv").exists()
+    assert not (data_dirs / "staging" / "rethus.metadata.json").exists()

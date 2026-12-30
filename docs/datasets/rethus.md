@@ -1,4 +1,4 @@
-# salud_talento_humano
+# rethus
 
 Talento humano en salud (médicos, enfermeros, auxiliares, especialistas…)
 inscrito en el Registro Único Nacional del Talento Humano en Salud
@@ -11,7 +11,7 @@ inscrito en el Registro Único Nacional del Talento Humano en Salud
   <https://www.datos.gov.co/resource/my8c-6xkk.json>.
 - **Licencia**: CC BY-SA 4.0 (explícita en el portal, atribución a
   MinSalud) — ver `docs/licenses/data_licenses.md`.
-- **Extractor**: `src/extractors/salud_talento_humano_extractor.py`.
+- **Extractor**: `src/extractors/rethus_extractor.py`.
 - **Filas esperadas**: 267812, confirmado en vivo el 2026-12-30. No se
   excluye ninguna.
 - **Frecuencia declarada por la fuente**: anual. Última actualización de las
@@ -31,6 +31,20 @@ las inscripciones nuevas **de** ese año:
 - Se acerca al indicador oficial de MinSalud ["Número estimado de talento
   humano en salud"](https://www.datos.gov.co/d/5atd-7cac): 871 795 aquí
   frente a 813 140 en 2020.
+- Para Medicina a nivel nacional también se acerca:
+
+  | Año | `rethus` (`P07`) | Indicador oficial |
+  |---|---:|---:|
+  | 2011 | 68 314 | 79 382 |
+  | 2020 | 116 356 | 121 183 |
+
+- La [ficha técnica de ese indicador](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/VS/TH/ficha-indicadores-talento-humano-pais.pdf)
+  (2016) lo define como "efectivos, inventario o stock" de personas con
+  formación en salud disponibles en el país, no de personas empleadas. No se
+  calcula con el RETHUS: suma graduados y títulos convalidados, y resta
+  defunciones, emigrantes y jubilados estimados. Que dos métodos distintos
+  den cifras parecidas apoya la lectura de stock, pero esa definición es del
+  indicador, no de `numero_registros`.
 
 Tampoco es la suma de todas las inscripciones históricas: hasta 2021, la
 serie anterior acumulaba 1 659 009 registros y esta reporta 927 895. La
@@ -40,18 +54,21 @@ Es una **inferencia**: la fuente describe la columna solo como "estimación
 número de registros" y no publica una nota metodológica. Para comparar
 municipios o perfiles, filtra **un solo año**.
 
-## Reemplaza a `rethus`
+## La serie cambió después de v0.20.0
 
-Hasta v0.20.0 el catálogo tenía el dataset `rethus`, construido desde este
-mismo recurso. El 2026-12-29 MinSalud lo republicó con otra estructura y,
-al parecer, otra medida ([issue #65](https://github.com/davidcasr/colombia-open/issues/65)).
-Se publica con otro nombre para que nadie mezcle las dos series sin notarlo.
+El 2026-12-29 MinSalud republicó este recurso con otra estructura y, al
+parecer, otra medida ([issue #65](https://github.com/davidcasr/colombia-open/issues/65)).
+El dataset conserva el nombre, pero **es un cambio incompatible: no unas ni
+compares las dos series**. La columna del año cambió de nombre a propósito,
+para que el código que usa `anio_registro` falle en vez de dar resultados
+equivocados. Si filtras por `perfil_profesional`, actualiza el valor o usa
+`cod_perfil`: un filtro con el formato anterior devuelve 0 filas.
 
-| | `rethus` (hasta v0.20.0) | `salud_talento_humano` |
+| | Hasta v0.20.0 | Ahora |
 |---|---|---|
 | Qué parece medir | Registros nuevos de cada año | Personal existente en cada año |
 | Años | 1900-2022 | 2011-2025 |
-| `anio_registro` | sí | `anio` |
+| Columna del año | `anio_registro` | `anio` |
 | `perfil_profesional` | `P07 - MEDICINA` | `MEDICINA`, con `cod_perfil` = `P07` |
 | `origen_titulo`, `tipo_institucion` | sí | la fuente ya no los publica |
 | Registros sin municipio | excluidos (44 % del total) | la fuente ya no los reporta aparte |
@@ -84,7 +101,7 @@ import polars as pl
 from colombia_open import ColombiaOpen
 
 hub = ColombiaOpen()
-talento = hub.load_polars("salud_talento_humano")
+talento = hub.load_polars("rethus")
 
 # Médicos por municipio en 2025
 (

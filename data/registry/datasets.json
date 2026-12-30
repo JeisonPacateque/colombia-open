@@ -358,22 +358,22 @@
     "update_frequency": "Anual",
     "update_frequency_source": "Metadata 'Frecuencia de Actualización' del dataset en datos.gov.co (verificada 2026-11-18)"
   },
-  "salud_talento_humano": {
-    "description": "Talento humano en salud inscrito en el RETHUS, por perfil profesional, tipo de programa, municipio de residencia y año, 2011-2025. Cada año parece ser el total existente, no las altas del año: no sumes años. Reemplaza al dataset rethus, ver docs/datasets/salud_talento_humano.md.",
-    "extractor": "src/extractors/salud_talento_humano_extractor.py",
+  "rethus": {
+    "description": "Talento humano en salud inscrito en el RETHUS, por perfil profesional, tipo de programa, municipio de residencia y año, 2011-2025. Cada año parece ser el total existente, no las altas del año: no sumes años. La serie cambió después de v0.20.0, ver docs/datasets/rethus.md.",
+    "extractor": "src/extractors/rethus_extractor.py",
     "source_name": "Ministerio de Salud y Protección Social (MinSalud) — RETHUS (vía datos.gov.co)",
     "join_keys": ["cod_mpio", "cod_dpto", "anio"],
     "references": { "cod_mpio": "municipios" },
     "expected_record_count": 267812,
     "outputs": {
-      "parquet": "data/normalized/salud_talento_humano.parquet",
-      "json": "data/normalized/salud_talento_humano.json"
+      "parquet": "data/normalized/rethus.parquet",
+      "json": "data/normalized/rethus.json"
     },
     "usage_examples": {
-      "python": "from colombia_open import ColombiaOpen\n\nhub = ColombiaOpen()\ndf = hub.load_polars('salud_talento_humano')",
-      "cli": "colombia-open path salud_talento_humano --output parquet"
+      "python": "from colombia_open import ColombiaOpen\n\nhub = ColombiaOpen()\ndf = hub.load_polars('rethus')",
+      "cli": "colombia-open path rethus --output parquet"
     },
-    "documentation": "docs/datasets/salud_talento_humano.md",
+    "documentation": "docs/datasets/rethus.md",
     "update_frequency": "Anual",
     "update_frequency_source": "Metadata 'Frecuencia de Actualización' del dataset en datos.gov.co (verificada 2026-12-30)"
   },

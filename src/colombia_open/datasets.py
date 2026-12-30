@@ -26,7 +26,7 @@ class Dataset(enum.StrEnum):
     EDUCACION_SABER11 = "educacion_saber11"
     MACROECONOMIA_TRM = "macroeconomia_trm"
     CALIDAD_AIRE = "calidad_aire"
-    SALUD_TALENTO_HUMANO = "salud_talento_humano"
+    RETHUS = "rethus"
     AGRO_EVA = "agro_eva"
 
     @classmethod

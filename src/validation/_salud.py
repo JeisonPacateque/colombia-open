@@ -8,9 +8,9 @@ from typing import Any
 import polars as pl
 
 from ._constants import (
-    EXPECTED_SALUD_TALENTO_HUMANO_MIN_COUNT,
-    SALUD_TALENTO_HUMANO_FIRST_YEAR,
-    SALUD_TALENTO_HUMANO_LAST_KNOWN_YEAR,
+    EXPECTED_RETHUS_MIN_COUNT,
+    RETHUS_FIRST_YEAR,
+    RETHUS_LAST_KNOWN_YEAR,
 )
 from ._helpers import (
     dpto_mpio_mismatch_count,
@@ -32,7 +32,7 @@ _REQUIRED_COLUMNS = [
 ]
 
 
-def validate_salud_talento_humano(
+def validate_rethus(
     df: pl.DataFrame,
     metadata: dict[str, Any] | None = None,
     *,
@@ -41,7 +41,7 @@ def validate_salud_talento_humano(
     missing = missing_columns(df, _REQUIRED_COLUMNS)
     if missing:
         return ValidationResult(
-            dataset="salud_talento_humano",
+            dataset="rethus",
             status="error",
             record_count=df.height,
             errors=[f"faltan columnas requeridas: {missing}"],
@@ -77,14 +77,12 @@ def validate_salud_talento_humano(
         errors.append(f"numero_registros no puede ser negativo, {negative} filas no cumplen")
 
     odd_years = df.filter(
-        ~pl.col("anio").is_between(
-            SALUD_TALENTO_HUMANO_FIRST_YEAR, SALUD_TALENTO_HUMANO_LAST_KNOWN_YEAR
-        )
+        ~pl.col("anio").is_between(RETHUS_FIRST_YEAR, RETHUS_LAST_KNOWN_YEAR)
     ).height
     if odd_years > 0:
         warnings.append(
-            f"{odd_years} filas con anio fuera de {SALUD_TALENTO_HUMANO_FIRST_YEAR}-"
-            f"{SALUD_TALENTO_HUMANO_LAST_KNOWN_YEAR}: si la fuente publicó un año nuevo, "
+            f"{odd_years} filas con anio fuera de {RETHUS_FIRST_YEAR}-"
+            f"{RETHUS_LAST_KNOWN_YEAR}: si la fuente publicó un año nuevo, "
             "revisa que la serie siga midiendo lo mismo y actualiza _constants.py"
         )
 
@@ -96,16 +94,16 @@ def validate_salud_talento_humano(
                 f"{orphans} filas referencian un cod_mpio que no existe en el municipios vigente"
             )
 
-    if source_mode == "live" and df.height < EXPECTED_SALUD_TALENTO_HUMANO_MIN_COUNT:
+    if source_mode == "live" and df.height < EXPECTED_RETHUS_MIN_COUNT:
         errors.append(
             f"dataset en vivo luce incompleto: {df.height} filas, se esperaban "
-            f"al menos {EXPECTED_SALUD_TALENTO_HUMANO_MIN_COUNT}"
+            f"al menos {EXPECTED_RETHUS_MIN_COUNT}"
         )
     if source_mode == "fallback":
         warnings.append("source_mode=fallback: cobertura limitada por diseño, no se publica")
 
     return ValidationResult(
-        dataset="salud_talento_humano",
+        dataset="rethus",
         status="error" if errors else "ok",
         record_count=df.height,
         errors=errors,

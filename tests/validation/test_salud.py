@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from src.validation import validate_salud_talento_humano
+from src.validation import validate_rethus
 
 
 def _df() -> pl.DataFrame:
@@ -21,7 +21,7 @@ def _df() -> pl.DataFrame:
 
 
 def test_ok():
-    result = validate_salud_talento_humano(_df())
+    result = validate_rethus(_df())
     assert result.status == "ok"
     assert result.record_count == 3
     assert result.errors == []
@@ -29,7 +29,7 @@ def test_ok():
 
 
 def test_detects_duplicate_primary_key():
-    result = validate_salud_talento_humano(pl.concat([_df(), _df().head(1)]))
+    result = validate_rethus(pl.concat([_df(), _df().head(1)]))
     assert result.status == "error"
     assert any("clave primaria" in e for e in result.errors)
 
@@ -45,49 +45,49 @@ def test_detects_duplicate_primary_key():
     ],
 )
 def test_detects_invalid_values(column, values, message):
-    result = validate_salud_talento_humano(_df().with_columns(pl.Series(column, values)))
+    result = validate_rethus(_df().with_columns(pl.Series(column, values)))
     assert result.status == "error"
     assert any(message in e for e in result.errors)
 
 
 def test_zero_records_is_valid():
     df = _df().with_columns(pl.Series("numero_registros", [16475, 0, 131]))
-    assert validate_salud_talento_humano(df).status == "ok"
+    assert validate_rethus(df).status == "ok"
 
 
 @pytest.mark.parametrize("anio", [2010, 2026])
 def test_warns_on_year_outside_known_series(anio):
     df = _df().with_columns(pl.Series("anio", [2025, 2025, anio]))
-    result = validate_salud_talento_humano(df)
+    result = validate_rethus(df)
     assert result.status == "ok"
     assert any("1 filas con anio fuera de" in w for w in result.warnings)
 
 
 def test_empty_dataframe_is_error_not_traceback():
-    result = validate_salud_talento_humano(_df().clear())
+    result = validate_rethus(_df().clear())
     assert result.status == "error"
     assert any("vacío" in e for e in result.errors)
 
 
 def test_missing_columns_is_error_not_traceback():
-    result = validate_salud_talento_humano(pl.DataFrame({"cod_dpto": []}))
+    result = validate_rethus(pl.DataFrame({"cod_dpto": []}))
     assert result.status == "error"
     assert any("faltan columnas" in e for e in result.errors)
 
 
 def test_live_with_too_few_rows_is_error():
-    result = validate_salud_talento_humano(_df(), {"source_mode": "live"})
+    result = validate_rethus(_df(), {"source_mode": "live"})
     assert result.status == "error"
     assert any("incompleto" in e for e in result.errors)
 
 
 def test_fallback_adds_warning():
-    result = validate_salud_talento_humano(_df(), {"source_mode": "fallback"})
+    result = validate_rethus(_df(), {"source_mode": "fallback"})
     assert result.status == "ok"
     assert any("fallback" in w for w in result.warnings)
 
 
 def test_reports_unknown_mpio_as_warning():
-    result = validate_salud_talento_humano(_df(), references={"cod_mpio": {"05001", "11001"}})
+    result = validate_rethus(_df(), references={"cod_mpio": {"05001", "11001"}})
     assert result.status == "ok"
     assert any("cod_mpio que no existe" in w for w in result.warnings)

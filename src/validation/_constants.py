@@ -109,12 +109,12 @@ EXPECTED_DELINCUENCIA_SECUESTRO_MIN_COUNT = 7_000
 
 # Talento humano en salud (RETHUS, MinSalud). 267812 filas confirmadas en
 # vivo 2026-12-30, ninguna descartada.
-EXPECTED_SALUD_TALENTO_HUMANO_MIN_COUNT = 240_000
+EXPECTED_RETHUS_MIN_COUNT = 240_000
 # Años de la serie confirmados 2026-12-30. Un año fuera de este rango es
 # warning, no error: MinSalud actualiza anualmente, pero ya cambió una vez
 # el significado de la cifra al republicar (issue #65).
-SALUD_TALENTO_HUMANO_FIRST_YEAR = 2011
-SALUD_TALENTO_HUMANO_LAST_KNOWN_YEAR = 2025
+RETHUS_FIRST_YEAR = 2011
+RETHUS_LAST_KNOWN_YEAR = 2025
 
 # EVA (UPRA 2019-2025 + MinAgricultura 2006-2018). 372800 filas crudas
 # confirmadas en vivo 2026-11-27 (166732 + 206068), sin solape de años.

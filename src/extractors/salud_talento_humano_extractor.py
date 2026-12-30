@@ -13,7 +13,7 @@ https://www.datos.gov.co/resource/my8c-6xkk.json
 **Reemplaza al dataset `rethus`.** El 2026-12-29 MinSalud republicó este
 mismo recurso con otra estructura: desaparecieron `origentitulo` y
 `tipoinstitucion`, y `numeroregistros` pasó de parecer los registros nuevos
-de cada año a parecer el personal acumulado a cada año. Como la cifra mide
+de cada año a parecer el personal existente en cada año. Como la cifra mide
 otra cosa, se publica con otro nombre y no como una versión nueva de
 `rethus` (issue #65). Ver `docs/datasets/salud_talento_humano.md`.
 

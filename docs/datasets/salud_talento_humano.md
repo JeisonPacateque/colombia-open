@@ -19,10 +19,10 @@ inscrito en el Registro Único Nacional del Talento Humano en Salud
 
 El dato **ya viene agregado por la fuente** — no es microdato por persona.
 
-## No sumes años: cada año parece un acumulado
+## No sumes años: cada año parece un total, no un flujo
 
 **Esta es la advertencia más importante del dataset.** Todo indica que
-`numero_registros` es el personal inscrito **hasta** cada año (un stock), no
+`numero_registros` es el personal existente **en** cada año (un stock), no
 las inscripciones nuevas **de** ese año:
 
 - El total nacional crece de 457 680 (2011) a 1 112 120 (2025). Sumar los 15
@@ -31,6 +31,10 @@ las inscripciones nuevas **de** ese año:
 - Se acerca al indicador oficial de MinSalud ["Número estimado de talento
   humano en salud"](https://www.datos.gov.co/d/5atd-7cac): 871 795 aquí
   frente a 813 140 en 2020.
+
+Tampoco es la suma de todas las inscripciones históricas: hasta 2021, la
+serie anterior acumulaba 1 659 009 registros y esta reporta 927 895. La
+fuente no explica la diferencia; podría excluir retiros o duplicados.
 
 Es una **inferencia**: la fuente describe la columna solo como "estimación
 número de registros" y no publica una nota metodológica. Para comparar
@@ -45,7 +49,7 @@ Se publica con otro nombre para que nadie mezcle las dos series sin notarlo.
 
 | | `rethus` (hasta v0.20.0) | `salud_talento_humano` |
 |---|---|---|
-| Qué parece medir | Registros nuevos de cada año | Personal acumulado a cada año |
+| Qué parece medir | Registros nuevos de cada año | Personal existente en cada año |
 | Años | 1900-2022 | 2011-2025 |
 | `anio_registro` | sí | `anio` |
 | `perfil_profesional` | `P07 - MEDICINA` | `MEDICINA`, con `cod_perfil` = `P07` |
@@ -106,7 +110,7 @@ poblacion = hub.load_polars("demografia").filter(
 
 ## Limitaciones conocidas
 
-- **Cada año parece un acumulado** — ver la sección de arriba.
+- **Cada año parece un total, no un flujo** — ver la sección de arriba.
 - **2017 parece defectuoso.** El total baja de 701 743 (2016) a 674 472 y
   vuelve a subir a 751 424 (2018), mientras el indicador oficial crece sin
   interrupción. Se publica tal cual la fuente; evita usar 2017 como año base
@@ -116,13 +120,21 @@ poblacion = hub.load_polars("demografia").filter(
 - **No se sabe cómo asignó la fuente el municipio.** En la versión anterior
   el 44 % de los registros no tenía municipio; en esta todos lo tienen, sin
   explicación de MinSalud.
-- **Algunos municipios pequeños tienen cifras inverosímiles.** En 2025, Agua
-  de Dios (`25001`) figura con 4536 registros para 11 838 habitantes;
-  Providencia (`88564`), con 3378 para 6320; y Puerto Carreño (`99001`), con
-  7727 para 24 341. En Agua de Dios, los médicos saltan de 674 (2021) a 249
-  (2023) y a 434 (2025). Parece un problema de asignación de municipio en la
-  fuente; no se corrige. Desconfía de las tasas por habitante en municipios
-  pequeños.
+- **Hay municipios con cifras inverosímiles, y empeoran con los años.** En
+  2025, siete municipios de menos de 25 mil habitantes (contando solo los
+  que tienen 100 registros o más) superan la mayor tasa
+  por habitante de las ciudades grandes (Bucaramanga, 525 registros por 10
+  mil): Puerto Carreño (`99001`), Agua de Dios (`25001`), Providencia
+  (`88564`), Fortul (`81300`), Boyacá (`15104`), Nariño (`52480`) y El
+  Encanto (`91263`). Suman 18 388 registros, el 1,7 % del total nacional.
+  - Puerto Carreño pasa de 267 (2017) a 10 169 (2024) registros, y baja a
+    7727 en 2025, con 24 341 habitantes. Ocurre en casi todos los perfiles.
+  - Agua de Dios ya tenía 2599 en 2011; en 2025 tiene 4536, con 11 838
+    habitantes.
+  - Parece un problema de asignación de municipio en la fuente; se publica
+    sin corregir. Los totales nacionales no se afectan, pero sí las tasas
+    por habitante de esos municipios y de departamentos poco poblados, sobre
+    todo Vichada.
 - **Una persona puede aparecer en varios perfiles** (por ejemplo, pregrado y
   especialización), así que el total de registros no es necesariamente el
   número de personas.

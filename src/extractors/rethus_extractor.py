@@ -96,13 +96,15 @@ REUSE_POLICY = ReusePolicy(
 )
 
 # Qué cae a fallback: problemas de la FUENTE (red caída, HTTP 4xx/5xx tras
-# reintentos, JSON con forma inesperada). Un bug de programación real debe
+# reintentos, JSON con forma inesperada, o un valor que es una lista u objeto:
+# ComputeError de Polars). Un bug de programación real debe
 # reventar. Ver `.claude/rules/extractors.md` §1.
 EXPECTED_FETCH_FAILURES: tuple[type[Exception], ...] = (
     RequestException,
     KeyError,
     ValueError,
     TypeError,
+    pl.exceptions.ComputeError,
 )
 
 
@@ -230,8 +232,12 @@ def _normalize(rows: list[dict[str, Any]]) -> tuple[pl.DataFrame, int]:
         .str.zfill(5)
         .alias("cod_mpio"),
         *(pl.col(source).str.strip_chars().alias(target) for target, source in text.items()),
-        pl.col("ano_inscripcion").cast(pl.Int32, strict=False).alias("anio"),
-        pl.col("numeroregistros").cast(pl.Int64, strict=False).alias("numero_registros"),
+        # Sin strip_chars, " 53 " no se puede convertir y la fila se descarta.
+        pl.col("ano_inscripcion").str.strip_chars().cast(pl.Int32, strict=False).alias("anio"),
+        pl.col("numeroregistros")
+        .str.strip_chars()
+        .cast(pl.Int64, strict=False)
+        .alias("numero_registros"),
     ).with_columns(pl.col("cod_mpio").str.slice(0, 2).alias("cod_dpto"))
 
     records = parsed.drop_nulls().select(list(_SCHEMA))

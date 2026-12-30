@@ -59,6 +59,13 @@ def test_normalize_restores_leading_zero_and_derives_department():
     }
 
 
+def test_normalize_ignores_surrounding_spaces_in_every_field():
+    clean, _ = _normalize([_row()])
+    padded, skipped = _normalize([{key: f" {value} " for key, value in _row().items()}])
+    assert skipped == 0
+    assert padded.equals(clean)
+
+
 def test_normalize_keeps_rows_with_zero_records():
     df, skipped = _normalize([_row(numeroregistros="0")])
     assert skipped == 0
@@ -201,6 +208,15 @@ def test_fetch_falls_back_on_malformed_payload(data_dirs, monkeypatch, payload, 
     assert reason in result.source_detail
     assert result.dataframe.height == len(RETHUS_FALLBACK_DATA)
     assert len(list((data_dirs / "raw").glob("*.json"))) == snapshots
+
+
+@pytest.mark.parametrize("nested", [["53"], {"total": "53"}])
+def test_fetch_falls_back_when_a_value_is_nested(data_dirs, monkeypatch, nested):
+    _serve(monkeypatch, [{**_row(), "numeroregistros": nested}])
+    result = RethusExtractor().fetch()
+    assert result.source_mode == "fallback"
+    assert "ComputeError" in result.source_detail
+    assert len(list((data_dirs / "raw").glob("*.json"))) == 1
 
 
 def test_fetch_falls_back_when_the_network_fails(data_dirs, monkeypatch):

@@ -107,50 +107,75 @@ EXPECTED_FETCH_FAILURES: tuple[type[Exception], ...] = (
 
 
 def _sample_row(
-    anio: str, programa: str, perfil: str, cod_perfil: str, mpio: str, lugar: str, n: str
+    *,
+    cod_mpio: str,
+    dpto: str,
+    mpio: str,
+    registros: str,
+    anio: str = "2025",
+    programa: str = "UNIVERSITARIA",
+    cod_perfil: str = "P07",
+    perfil: str = "MEDICINA",
 ) -> dict[str, Any]:
-    dpto, nombre_mpio = lugar.split("/")
     return {
         "ano_inscripcion": anio,
         "tipo_programa": programa,
         "perfil_profesional": perfil,
         "codigo_perfil": cod_perfil,
-        "codigo_divipola_municipio": mpio,
+        "codigo_divipola_municipio": cod_mpio,
         "departamentoresidencia": dpto,
-        "municipioresidencia": nombre_mpio,
-        "numeroregistros": n,
+        "municipioresidencia": mpio,
+        "numeroregistros": registros,
     }
 
 
 # Fallback mínimo para desarrollo offline / CI sin red. NUNCA se publica.
 # Filas reales observadas en la fuente (2026-12-30), con códigos de municipio
-# sin cero inicial y una fila con 0 registros.
+# sin cero inicial y una fila con 0 registros. Sin más datos, la fila es de
+# Medicina en 2025.
 RETHUS_FALLBACK_DATA: list[dict[str, Any]] = [
-    _sample_row("2025", "UNIVERSITARIA", "MEDICINA", "P07", "5001", "Antioquia/Medellín", "16475"),
+    _sample_row(cod_mpio="5001", dpto="Antioquia", mpio="Medellín", registros="16475"),
+    _sample_row(cod_mpio="8001", dpto="Atlántico", mpio="Barranquilla", registros="8508"),
+    _sample_row(cod_mpio="11001", dpto="Bogotá, D.C.", mpio="Bogotá, D.C.", registros="36755"),
+    _sample_row(cod_mpio="76001", dpto="Valle del Cauca", mpio="Cali", registros="11658"),
     _sample_row(
-        "2025", "UNIVERSITARIA", "MEDICINA", "P07", "8001", "Atlántico/Barranquilla", "8508"
+        cod_mpio="11001",
+        dpto="Bogotá, D.C.",
+        mpio="Bogotá, D.C.",
+        registros="31",
+        programa="DOCTORADO",
+        cod_perfil="DA99",
+        perfil="DOCTORADO",
     ),
     _sample_row(
-        "2025", "UNIVERSITARIA", "MEDICINA", "P07", "11001", "Bogotá, D.C./Bogotá, D.C.", "36755"
+        cod_mpio="5120",
+        dpto="Antioquia",
+        mpio="Cáceres",
+        registros="53",
+        anio="2020",
+        programa="AUXILIAR",
+        cod_perfil="A02",
+        perfil="AUXILIAR EN ENFERMERÍA",
     ),
     _sample_row(
-        "2025", "UNIVERSITARIA", "MEDICINA", "P07", "76001", "Valle del Cauca/Cali", "11658"
+        cod_mpio="76001",
+        dpto="Valle del Cauca",
+        mpio="Cali",
+        registros="131",
+        anio="2011",
+        programa="MAESTRÍA",
+        cod_perfil="MA99",
+        perfil="MAESTRÍA",
     ),
     _sample_row(
-        "2025", "DOCTORADO", "DOCTORADO", "DA99", "11001", "Bogotá, D.C./Bogotá, D.C.", "31"
-    ),
-    _sample_row(
-        "2020", "AUXILIAR", "AUXILIAR EN ENFERMERÍA", "A02", "5120", "Antioquia/Cáceres", "53"
-    ),
-    _sample_row("2011", "MAESTRÍA", "MAESTRÍA", "MA99", "76001", "Valle del Cauca/Cali", "131"),
-    _sample_row(
-        "2015",
-        "TECNOLOGÍA",
-        "TECNOLOGÍA EN PROMOCIÓN DE LA SALUD",
-        "T11",
-        "19001",
-        "Cauca/Popayán",
-        "0",
+        cod_mpio="19001",
+        dpto="Cauca",
+        mpio="Popayán",
+        registros="0",
+        anio="2015",
+        programa="TECNOLOGÍA",
+        cod_perfil="T11",
+        perfil="TECNOLOGÍA EN PROMOCIÓN DE LA SALUD",
     ),
 ]
 

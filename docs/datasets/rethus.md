@@ -6,7 +6,7 @@ inscrito en el Registro Único Nacional del Talento Humano en Salud
 **residencia** y año, 2011-2025.
 
 - **Fuente**: Ministerio de Salud y Protección Social (MinSalud) —
-  ["Registro Único Nacional del Talento Humano en Salud - Rethus"](https://www.datos.gov.co/resource/my8c-6xkk.json),
+  ["Registro Único Nacional del Talento Humano en Salud - Rethus"](https://www.datos.gov.co/d/my8c-6xkk),
   vía la API Socrata de datos.gov.co.
 - **Licencia**: CC BY-SA 4.0 (explícita en el portal, atribución a
   MinSalud) — ver `docs/licenses/data_licenses.md`.
@@ -136,13 +136,12 @@ poblacion = hub.load_polars("demografia").filter(
 - **No se sabe cómo asignó la fuente el municipio.** En la versión anterior
   el 44 % de los registros no tenía municipio; en esta todos lo tienen, sin
   explicación de MinSalud.
-- **Hay municipios con cifras inverosímiles, y empeoran con los años.** En
-  2025, siete municipios de menos de 25 mil habitantes (contando solo los
-  que tienen 100 registros o más) superan la mayor tasa
-  por habitante de las ciudades grandes (Bucaramanga, 525 registros por 10
-  mil): Puerto Carreño (`99001`), Agua de Dios (`25001`), Providencia
-  (`88564`), Fortul (`81300`), Boyacá (`15104`), Nariño (`52480`) y El
-  Encanto (`91263`). Suman 18 388 registros, el 1,7 % del total nacional.
+- **Hay municipios con cifras inverosímiles.** En 2025, siete municipios de
+  menos de 25 mil habitantes (contando solo los que tienen 100 registros o
+  más) superan la tasa de Tunja (687 registros por 10 mil habitantes), la
+  mayor entre los municipios de más de 100 mil: Puerto Carreño (`99001`),
+  Agua de Dios (`25001`), Providencia (`88564`), Fortul (`81300`), Boyacá
+  (`15104`), Nariño (`52480`) y El Encanto (`91263`). Suman 18 388 registros, el 1,7 % del total nacional.
   - Puerto Carreño pasa de 267 (2017) a 10 169 (2024) registros, y baja a
     7727 en 2025, con 24 341 habitantes. Ocurre en casi todos los perfiles.
   - Agua de Dios ya tenía 2599 en 2011; en 2025 tiene 4536, con 11 838

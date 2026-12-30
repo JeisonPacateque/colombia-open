@@ -108,8 +108,9 @@ EXPECTED_DELINCUENCIA_EXTORSION_MIN_COUNT = 85_000
 EXPECTED_DELINCUENCIA_SECUESTRO_MIN_COUNT = 7_000
 
 # Talento humano en salud (RETHUS, MinSalud). 267812 filas confirmadas en
-# vivo 2026-12-30, ninguna descartada.
-EXPECTED_RETHUS_MIN_COUNT = 240_000
+# vivo 2026-12-30, ninguna descartada. El mínimo supera las 250000 de las 5
+# páginas completas: si se pierde la última, el build falla.
+EXPECTED_RETHUS_MIN_COUNT = 260_000
 # Años de la serie confirmados 2026-12-30. Un año fuera de este rango es
 # warning, no error: MinSalud actualiza anualmente, pero ya cambió una vez
 # el significado de la cifra al republicar (issue #65).

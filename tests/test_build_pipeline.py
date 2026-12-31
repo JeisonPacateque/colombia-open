@@ -30,7 +30,10 @@ _POLICY = ReusePolicy("open-attribution", "CC BY 4.0", "https://example.org", Tr
 
 
 def _extractor(
-    name: str, df: pl.DataFrame, calls: list[tuple[str, dict[str, Any]]], clock: Iterator[int]
+    name: str,
+    df: pl.DataFrame,
+    calls: list[tuple[str, dict[str, Any]]],
+    clock: Iterator[int],
 ) -> type[BaseExtractor]:
     class Fake(BaseExtractor):
         @property
@@ -47,6 +50,7 @@ def _extractor(
             calls.append((name, kwargs))
             # Reloj propio: dos builds seguidos caen en el mismo tick de Windows.
             tick = next(clock)
+
             return ExtractionResult(
                 name,
                 df.with_columns(corrida=pl.lit(tick)),  # cada extracción trae datos distintos
@@ -61,7 +65,10 @@ def _extractor(
 
 
 def _validate(
-    df: pl.DataFrame, metadata: Any = None, *, references: dict[str, set[str]] | None = None
+    df: pl.DataFrame,
+    metadata: Any = None,
+    *,
+    references: dict[str, set[str]] | None = None,
 ) -> ValidationResult:
     orphans = [
         code
@@ -69,6 +76,7 @@ def _validate(
         for code in df[column]
         if code not in valid
     ]
+
     return ValidationResult(
         "x", "error" if orphans else "ok", df.height, [f"huérfano {c}" for c in orphans]
     )
@@ -77,6 +85,7 @@ def _validate(
 @pytest.fixture
 def normalized(tmp_path: Path) -> Path:
     """`data/normalized/` de un clon nuevo: la carpeta todavía no existe."""
+
     return tmp_path / "data" / "normalized"
 
 
@@ -113,6 +122,7 @@ def pipeline(monkeypatch: pytest.MonkeyPatch, normalized: Path) -> list[tuple[st
         raise AssertionError("no debería descargar el bundle")
 
     monkeypatch.setattr(build_pipeline, "download_and_cache_bundle", no_download)
+
     return calls
 
 
@@ -132,11 +142,13 @@ def bundle(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFac
     }
     (path / "dataset_catalog.json").write_text(json.dumps({"datasets": [entry]}), "utf-8")
     monkeypatch.setattr(build_pipeline, "download_and_cache_bundle", lambda: path)
+
     return path
 
 
 def _catalog(normalized: Path) -> dict[str, dict[str, Any]]:
     data = json.loads((normalized / "dataset_catalog.json").read_text("utf-8"))
+
     return {entry["dataset"]: entry for entry in data["datasets"]}
 
 
@@ -195,7 +207,9 @@ def test_only_updates_its_entry_and_keeps_the_rest(pipeline: list[Any], normaliz
 
 
 def test_only_rebuilds_every_output_of_a_shared_extractor(
-    pipeline: list[Any], normalized: Path, monkeypatch: pytest.MonkeyPatch
+    pipeline: list[Any],
+    normalized: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Como DIVIPOLA: `departamentos` y `municipios` salen de una sola extracción,
     y `municipios` se valida contra los `departamentos` recién derivados."""
@@ -240,7 +254,8 @@ def test_only_passes_inputs_from_normalized(pipeline: list[Any]) -> None:
 
 
 def test_only_validates_against_normalized_references(
-    pipeline: list[Any], normalized: Path
+    pipeline: list[Any],
+    normalized: Path,
 ) -> None:
     build()
     pl.DataFrame({"cod_mpio": ["11001"]}).write_parquet(normalized / "municipios.parquet")
@@ -249,7 +264,10 @@ def test_only_validates_against_normalized_references(
 
 
 def test_only_starts_from_the_release_bundle_in_a_fresh_clone(
-    pipeline: list[Any], bundle: Path, normalized: Path, capsys: pytest.CaptureFixture[str]
+    pipeline: list[Any],
+    bundle: Path,
+    normalized: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     before = (bundle / "dataset_catalog.json").read_bytes()
     assert not normalized.exists()
@@ -271,7 +289,10 @@ def test_only_starts_from_the_release_bundle_in_a_fresh_clone(
 
 
 def test_interrupted_bundle_copy_leaves_no_catalog(
-    pipeline: list[Any], bundle: Path, normalized: Path, monkeypatch: pytest.MonkeyPatch
+    pipeline: list[Any],
+    bundle: Path,
+    normalized: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     copyfile = shutil.copyfile
 
@@ -289,7 +310,9 @@ def test_interrupted_bundle_copy_leaves_no_catalog(
 
 
 def test_only_reports_a_bundle_that_cannot_be_downloaded(
-    pipeline: list[Any], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    pipeline: list[Any],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     def offline() -> Path:
         raise ColombiaOpenCacheError("sin red")
@@ -301,7 +324,9 @@ def test_only_reports_a_bundle_that_cannot_be_downloaded(
 
 
 def test_only_fails_before_extracting_if_a_dependency_is_missing(
-    pipeline: list[Any], bundle: Path, capsys: pytest.CaptureFixture[str]
+    pipeline: list[Any],
+    bundle: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert main(["--only", "infraestructura_poi"]) == 2
     err = capsys.readouterr().err
@@ -320,7 +345,8 @@ def _edit_catalog(normalized: Path, dataset: str, **changes: Any) -> None:
 
 
 def test_only_rejects_a_dependency_that_did_not_validate(
-    pipeline: list[Any], normalized: Path
+    pipeline: list[Any],
+    normalized: Path,
 ) -> None:
     build()
     pipeline.clear()
@@ -331,7 +357,8 @@ def test_only_rejects_a_dependency_that_did_not_validate(
 
 
 def test_only_rejects_a_dependency_whose_file_was_deleted(
-    pipeline: list[Any], normalized: Path
+    pipeline: list[Any],
+    normalized: Path,
 ) -> None:
     build()
     pipeline.clear()
@@ -342,7 +369,8 @@ def test_only_rejects_a_dependency_whose_file_was_deleted(
 
 
 def test_only_rejects_a_dependency_rewritten_by_an_interrupted_build(
-    pipeline: list[Any], normalized: Path
+    pipeline: list[Any],
+    normalized: Path,
 ) -> None:
     build()
     pipeline.clear()
@@ -354,7 +382,8 @@ def test_only_rejects_a_dependency_rewritten_by_an_interrupted_build(
 
 
 def test_only_warns_about_dependents_that_were_not_revalidated(
-    pipeline: list[Any], capsys: pytest.CaptureFixture[str]
+    pipeline: list[Any],
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     build()
     build(only="municipios")
@@ -365,7 +394,9 @@ def test_only_warns_about_dependents_that_were_not_revalidated(
 
 
 def test_only_warns_about_a_dependency_in_fallback(
-    pipeline: list[Any], normalized: Path, capsys: pytest.CaptureFixture[str]
+    pipeline: list[Any],
+    normalized: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     build()
     _edit_catalog(normalized, "municipios", source_mode="fallback")
@@ -374,7 +405,9 @@ def test_only_warns_about_a_dependency_in_fallback(
 
 
 def test_only_does_not_overwrite_data_without_catalog(
-    pipeline: list[Any], bundle: Path, normalized: Path
+    pipeline: list[Any],
+    bundle: Path,
+    normalized: Path,
 ) -> None:
     normalized.mkdir(parents=True)
     local = normalized / "municipios.parquet"
@@ -387,7 +420,9 @@ def test_only_does_not_overwrite_data_without_catalog(
 
 @pytest.mark.parametrize("content", ['{"datasets": [', "{}"], ids=["truncado", "sin-datasets"])
 def test_only_fails_before_extracting_if_the_catalog_is_corrupt(
-    pipeline: list[Any], normalized: Path, content: str
+    pipeline: list[Any],
+    normalized: Path,
+    content: str,
 ) -> None:
     normalized.mkdir(parents=True)
     (normalized / "dataset_catalog.json").write_text(content, "utf-8")
@@ -397,7 +432,9 @@ def test_only_fails_before_extracting_if_the_catalog_is_corrupt(
 
 
 def test_interrupted_catalog_write_keeps_the_previous_one(
-    pipeline: list[Any], normalized: Path, monkeypatch: pytest.MonkeyPatch
+    pipeline: list[Any],
+    normalized: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     build()
     before = _catalog(normalized)
@@ -419,7 +456,9 @@ def test_only_rejects_an_unknown_dataset(pipeline: list[Any]) -> None:
 
 
 def test_main_prints_the_line_that_goes_in_the_pr(
-    pipeline: list[Any], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    pipeline: list[Any],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     build()
     result = ValidationResult("x", "ok", 1, warnings=["revisar"])
@@ -430,7 +469,9 @@ def test_main_prints_the_line_that_goes_in_the_pr(
 
 
 def test_only_fails_if_the_dataset_does_not_validate(
-    pipeline: list[Any], normalized: Path, capsys: pytest.CaptureFixture[str]
+    pipeline: list[Any],
+    normalized: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     build()
     pl.DataFrame({"cod_mpio": ["11001"]}).write_parquet(normalized / "municipios.parquet")

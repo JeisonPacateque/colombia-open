@@ -104,6 +104,7 @@ class Source:
         `inputs` y los que el registro declara en `references`."""
         own = {output.dataset for output in self.outputs}
         referenced = {name for dataset in own for name in registry[dataset].references.values()}
+
         return {*self.inputs, *referenced} - own
 
 
@@ -239,6 +240,7 @@ def _load_dependencies(
                 f"{name} no coincide con el catálogo (un build interrumpido). Corre:\n"
                 f"    python -m src.build_pipeline --only {name}"
             )
+
     return frames
 
 
@@ -292,6 +294,7 @@ def _build_source(
                 validation_result=validation,
             )
         )
+
     return entries, built
 
 
@@ -309,6 +312,7 @@ def build(only: str | None = None) -> list[dict[str, Any]]:
         entries, _ = _build_source(source, registry, dependencies)
         write_dataset_catalog(merge_catalog_entries(catalog, entries))
         _warn_dependents(source, registry)
+
         return entries
 
     # Solo se retienen en memoria los datasets que otra fuente necesita.
@@ -320,6 +324,7 @@ def build(only: str | None = None) -> list[dict[str, Any]]:
         catalog_entries.extend(entries)
         available.update({name: df for name, df in built.items() if name in needed})
     write_dataset_catalog(catalog_entries)
+
     return catalog_entries
 
 
@@ -335,6 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         entries = build(only=args.only)
     except BuildError as exc:
         print(f"error: {exc}", file=sys.stderr)
+
         return 2
     had_errors = False
     for entry in entries:
@@ -351,6 +357,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"    warning: {warning}")
         if status != "ok":
             had_errors = True
+
     return 1 if had_errors else 0
 
 

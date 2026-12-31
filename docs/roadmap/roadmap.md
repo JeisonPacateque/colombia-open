@@ -13,7 +13,7 @@
 
 ## Estado actual
 
-- **Fuentes implementadas**: 19 — `divipola` (geografía: departamentos +
+- **Fuentes implementadas**: 20 — `divipola` (geografía: departamentos +
   municipios, DANE), `municipios_geometria` (geometría de polígonos
   municipales, IGAC vía SNR/ArcGIS — segunda iteración de `divipola`),
   `demografia` (proyecciones de población municipal 2018-2042, DANE),
@@ -43,7 +43,9 @@
   seguridad, finanzas, religión, gobierno, transporte, comercio —
   geocodificados por municipio, OpenStreetMap vía Geofabrik),
   `macroeconomia_trm` (Tasa de Cambio Representativa del Mercado diaria,
-  1991 a la fecha, Superintendencia Financiera), `calidad_aire` (los 6
+  1991 a la fecha, Superintendencia Financiera), `macroeconomia_uvr`
+  (Unidad de Valor Real diaria, 2000 a la fecha, Banco de la República),
+  `calidad_aire` (los 6
   contaminantes del Índice de Calidad del Aire por estación, 2011 a la
   fecha, IDEAM), `rethus` (talento humano en salud por perfil, programa,
   año de registro y municipio de residencia, snapshot congelado a
@@ -58,9 +60,9 @@
   2. 🟢 **Energía — XM** (series nacionales): API pública confirmada en
      vivo; falta confirmar los términos de uso de los datos y no hay
      granularidad municipal.
-  3. 🟡 **Macroeconomía — DTF/IBR/UVR**: **ya no** es "mismo patrón que
-     TRM" — los IDs de datos.gov.co son enlaces, no tablas (#13); la vía
-     es la API SDMX de BanRep en XML (#16).
+  3. 🟡 **Macroeconomía — DTF/IBR**: los IDs de datos.gov.co son enlaces,
+     no tablas (#13); la vía es la API SDMX de BanRep en JSON, con el
+     mismo patrón que `macroeconomia_uvr` (#26).
 
   Siguen con diseño o investigación pendiente: vivienda (Camacol/DANE,
   sin verificar), pobreza municipal (solo años censales — decisión de
@@ -80,7 +82,8 @@
 | Pobreza | DANE (monetaria / multidimensional) | **Investigado 2026-10-22**: no hay tasa de pobreza municipal anual en datos.gov.co — la pobreza monetaria/multidimensional del DANE solo se calcula a nivel municipal en años censales (2005, 2018), y el dato anual (GEIH) es departamental/13 ciudades, no municipal. **Opción concreta (auditoría 2026-11-11, pendiente de decisión del mantenedor)**: publicar el IPM municipal como *snapshot censal* (2005/2018), documentado como tal, no como serie anual. **Ojo, verificado en vivo 2026-11-11**: `qgpk-sefn` ("Incidencia de la pobreza multidimensional, según municipio 2005") es de tipo `federated_href` en datos.gov.co — un enlace al geoportal del DANE (`cdge.dane.gov.co/maps/...`), no una tabla: la API Socrata responde `no row or column access to non-tabular tables`. El snapshot tendría que salir del archivo que publica el DANE, no de Socrata | 🟡 Media / requiere diseño de alcance | ⬜ No implementada |
 | Consumo eléctrico | XM (operador del mercado eléctrico) / UPME | **Confirmado en vivo 2026-11-11**: XM publica una API pública sin usuario ni clave, documentada en [EquipoAnaliticaXM/API_XM](https://github.com/EquipoAnaliticaXM/API_XM) (la licencia MIT cubre el código del cliente, **no necesariamente los datos** — términos de uso de los datos sin confirmar). Endpoints: `POST https://servapibi.xm.com.co/{hourly,daily,monthly}` y `POST https://servapibi.xm.com.co/lists` (con `{"MetricId":"ListadoMetricas"}` devolvió HTTP 200 y el catálogo de métricas, p. ej. `DemaReal` por `Sistema`, `MaxDays: 31`; un `GET` a `/lists` responde 405). Cliente oficial: `pip install pydataxm`. SiMEM: `https://www.simem.co/backend-files/api/PublicData?datasetid={id}` (HTTP 200 con `datasetid=ec6945`, "Precio de bolsa horario"). Límites de rango de fechas por consulta (ver "Restricciones" del README de XM). Granularidad sistema/agente/área, **no municipio**: la demanda eléctrica por municipio sigue sin fuente | 🟢 Fácil para series nacionales (términos de los datos por confirmar); municipal: sin fuente | ⬜ No implementada |
 | Macroeconomía (TRM) | Superintendencia Financiera (metodología Banco de la República) | **Confirmado en vivo 2026-10-22**: `datos.gov.co/resource/32sa-8pi3.json` (CC BY-SA 4.0). 8372 filas, 1991 a la fecha, serie diaria sin dimensión territorial — la fuente más simple del catálogo | 🟢 Fácil | ✅ `macroeconomia_trm` — ver `src/extractors/macroeconomia_trm_extractor.py` |
-| Macroeconomía (otros indicadores: DTF, IBR, UVR) | Banco de la República — API SDMX (`totoro.banrep.gov.co`); datos.gov.co solo enlaza | **Corregido 2026-11-11 (ver #13)**: `gtwv-4pxq`, `ev8i-uzwt` y `mtic-nvgq` **no son tablas** — en datos.gov.co son de tipo `href` (enlaces a banrep.gov.co), y la API Socrata responde `no row or column access to non-tabular tables` (verificado en vivo 2026-11-11). El "mismo patrón que TRM" no aplica. La vía real es la API SDMX 2.1 de BanRep: `https://totoro.banrep.gov.co/nsi-jax-ws/rest/dataflow/all/all/latest` respondió HTTP 200 (2026-11-11) con los dataflows `DF_DTF_DAILY_HIST`, `DF_IBR_DAILY_HIST`, `DF_UVR_DAILY_HIST` (y variantes `_LATEST`/mensuales); solo XML SDMX (detalle de series y filtros en #16). El portal de series de BanRep migró a SUAMECA (`https://suameca.banrep.gov.co/estadisticas-economicas/home`), sin API documentada (no respondió desde el entorno de la auditoría, 2026-11-11). Licencia: datos.gov.co lista CC BY-SA 4.0 para estos enlaces; términos de la API SDMX sin confirmar | 🟡 Media (API SDMX en XML, licencia por confirmar) | ⬜ No implementada |
+| Macroeconomía (UVR) | Banco de la República — API SDMX (`totoro.banrep.gov.co`) | **Confirmado en vivo 2026-12-29**: `totoro.banrep.gov.co/sdmx/rest/data/BANREP.CIE,DF_UVR/COL.D.RVU.CRVU...../ALL/` con `Accept: application/json` (SDMX-JSON; sin el header responde XML). 9877 filas, un valor por día calendario desde 2000-01-01, incluidos los días ya certificados por adelantado. Sin CC explícito: reproducción libre según el aviso legal del Banco, ver `docs/licenses/data_licenses.md` | 🟢 Fácil | ✅ `macroeconomia_uvr` — ver `src/extractors/macroeconomia_uvr_extractor.py` |
+| Macroeconomía (otros indicadores: DTF, IBR) | Banco de la República — API SDMX (`totoro.banrep.gov.co`); datos.gov.co solo enlaza | **Corregido 2026-12-29**: la ruta `/nsi-jax-ws/rest/...` que se había confirmado el 2026-11-11 ahora responde HTTP 200 con una página HTML de mantenimiento. La vigente es `https://totoro.banrep.gov.co/sdmx/rest/...` (agencia `BANREP.CIE`), que también entrega JSON y CSV. Los dataflows cambiaron de nombre: el catálogo nuevo lista `DF_DTF` y `DF_IBR` (series y filtros sin verificar, ver #26). Mismo patrón que `macroeconomia_uvr`. `gtwv-4pxq` y `ev8i-uzwt` en datos.gov.co **no son tablas** sino enlaces a banrep.gov.co (ver #13). Licencia: el mismo aviso legal que UVR | 🟡 Media (series por verificar) | ⬜ No implementada |
 | Infraestructura urbana / puntos de interés | OpenStreetMap, vía extracto Geofabrik | **Confirmado en vivo 2026-10-20**: `download.geofabrik.de/south-america/colombia-latest.osm.pbf` (~332MB, ODbL 1.0, © OpenStreetMap contributors). Filtrado con pyosmium (`FileProcessor` + `KeyFilter` a nivel C++, ~5s en vez de ~25min) por lista curada de `amenity`/`shop`; geocodificado con join espacial contra `municipios_geometria`. 58046 filas publicadas (58494 nodos clasificados, ~450 excluidos por geocodificación) | 🟡 Media (geoprocesamiento) | ✅ `infraestructura_poi` — ver `src/extractors/infraestructura_poi_extractor.py` |
 | Economía municipal / finanzas territoriales | DNP Terridata (basado en el FUT) | Sin API confirmada; solo descarga web por año (2000-2024) | 🟠 Difícil (requiere scraping) | ⬜ No implementada |
 | Finanzas territoriales (alternativa a TerriData) | Contaduría General de la Nación — CHIP / FUT | `https://www.chip.gov.co/` responde HTTP 200 (2026-11-11), pero es un portal de consulta interactivo: no se encontró API ni descarga masiva. Evaluar como alternativa a TerriData, que tampoco tiene API | 🟠 Difícil (probable scraping) | ⬜ No implementada |

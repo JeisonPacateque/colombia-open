@@ -339,6 +339,24 @@
     "update_frequency": "Diaria",
     "update_frequency_source": "Metadata 'Frecuencia de Actualización' del dataset en datos.gov.co (verificada 2026-11-18)"
   },
+  "macroeconomia_uvr": {
+    "description": "Unidad de Valor Real (UVR, pesos colombianos por UVR) diaria, 2000 a la fecha, incluidos los días ya certificados por adelantado (Banco de la República).",
+    "extractor": "src/extractors/macroeconomia_uvr_extractor.py",
+    "source_name": "Banco de la República — Unidad de Valor Real (UVR), API SDMX",
+    "join_keys": ["fecha"],
+    "expected_record_count": 9877,
+    "outputs": {
+      "parquet": "data/normalized/macroeconomia_uvr.parquet",
+      "json": "data/normalized/macroeconomia_uvr.json"
+    },
+    "usage_examples": {
+      "python": "from colombia_open import ColombiaOpen\n\nhub = ColombiaOpen()\ndf = hub.load_polars('macroeconomia_uvr')",
+      "cli": "colombia-open path macroeconomia_uvr --output parquet"
+    },
+    "documentation": "docs/datasets/macroeconomia_uvr.md",
+    "update_frequency": "Diaria",
+    "update_frequency_source": "Dimensión FREQ=D ('Daily') de la serie en la API SDMX de BanRep (verificada 2026-12-29) — la ficha `mtic-nvgq` de datos.gov.co, que solo enlaza a banrep.gov.co, dice 'Anual'"
+  },
   "calidad_aire": {
     "description": "Calidad del aire por estación de monitoreo: 6 contaminantes del Índice de Calidad del Aire (PM10, PM2.5, SO2, O3, NO2, CO), promedio anual, 2011 a la fecha.",
     "extractor": "src/extractors/calidad_aire_extractor.py",

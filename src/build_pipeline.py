@@ -71,6 +71,7 @@ from src.extractors.educacion_establecimientos_extractor import (
 from src.extractors.educacion_saber11_extractor import EducacionSaber11Extractor
 from src.extractors.infraestructura_poi_extractor import InfraestructuraPoiExtractor
 from src.extractors.macroeconomia_trm_extractor import MacroeconomiaTrmExtractor
+from src.extractors.macroeconomia_uvr_extractor import MacroeconomiaUvrExtractor
 from src.extractors.municipios_geometria_extractor import MunicipiosGeometriaExtractor
 from src.extractors.rethus_extractor import RethusExtractor
 from src.registry import DatasetSpec, load_registry
@@ -146,6 +147,7 @@ SOURCES: tuple[Source, ...] = (
     ),
     # Serie nacional, sin dimensión territorial.
     Source(MacroeconomiaTrmExtractor, (Output("macroeconomia_trm"),)),
+    Source(MacroeconomiaUvrExtractor, (Output("macroeconomia_uvr"),)),
     Source(CalidadAireExtractor, (Output("calidad_aire"),)),
     Source(RethusExtractor, (Output("rethus"),)),
     Source(

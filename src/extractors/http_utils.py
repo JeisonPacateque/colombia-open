@@ -37,12 +37,10 @@ def _is_transient(exc: BaseException) -> bool:
     # el corte a nivel de conexión y el error aparece recién al parsear).
     if isinstance(
         exc,
-        (
-            requests.ConnectionError,
-            requests.Timeout,
-            requests.exceptions.ChunkedEncodingError,
-            requests.exceptions.JSONDecodeError,
-        ),
+        requests.ConnectionError
+        | requests.Timeout
+        | requests.exceptions.ChunkedEncodingError
+        | requests.exceptions.JSONDecodeError,
     ):
         return True
     if isinstance(exc, requests.HTTPError) and exc.response is not None:
@@ -60,11 +58,20 @@ _retry_transient = retry(
 
 @_retry_transient
 def get_json(
-    url: str, *, params: dict[str, Any] | None = None, timeout: int = DEFAULT_TIMEOUT
+    url: str,
+    *,
+    params: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: int = DEFAULT_TIMEOUT,
 ) -> Any:
     """GET con reintentos en errores de red/timeout y en 429/5xx transitorios
-    (`TRANSIENT_HTTP_STATUS`); nunca en otros 4xx."""
-    response = requests.get(url, params=params, timeout=timeout, headers={"User-Agent": USER_AGENT})
+    (`TRANSIENT_HTTP_STATUS`); nunca en otros 4xx.
+
+    `headers` se suma al User-Agent del proyecto (p. ej. `Accept`, para una
+    fuente que negocia el formato de la respuesta)."""
+    response = requests.get(
+        url, params=params, timeout=timeout, headers={"User-Agent": USER_AGENT, **(headers or {})}
+    )
     response.raise_for_status()
     return response.json()
 

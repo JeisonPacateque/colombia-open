@@ -36,6 +36,14 @@ EXPECTED_EDUCACION_SABER11_MIN_COUNT = 90_000
 # (2026-10-22), serie diaria desde 1991-12-02.
 EXPECTED_MACROECONOMIA_TRM_MIN_COUNT = 8_000
 
+# UVR (Banco de la República). 9877 filas confirmadas en vivo (2026-12-29),
+# un valor por día calendario desde 2000-01-01.
+EXPECTED_MACROECONOMIA_UVR_MIN_COUNT = 9_500
+# Variación diaria máxima plausible, en proporción. El máximo histórico es
+# 0.073 % (marzo de 2000); un salto de más de 0.5 % en un día apunta a un
+# valor corrupto o a que la fuente cambió de serie, no a inflación.
+MACROECONOMIA_UVR_MAX_DAILY_CHANGE = 0.005
+
 # Calidad del aire (IDEAM), filtrado a los 6 contaminantes del Índice de
 # Calidad del Aire (ICA) colombiano. ~15600 filas de microdato en la
 # fuente (de 30665 totales; el resto son variables meteorológicas y

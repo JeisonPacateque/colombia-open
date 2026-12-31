@@ -25,6 +25,7 @@ class Dataset(enum.StrEnum):
     INFRAESTRUCTURA_POI = "infraestructura_poi"
     EDUCACION_SABER11 = "educacion_saber11"
     MACROECONOMIA_TRM = "macroeconomia_trm"
+    MACROECONOMIA_UVR = "macroeconomia_uvr"
     CALIDAD_AIRE = "calidad_aire"
     RETHUS = "rethus"
     AGRO_EVA = "agro_eva"

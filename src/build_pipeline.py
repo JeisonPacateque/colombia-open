@@ -211,7 +211,8 @@ def _load_dependencies(
     """Lee de `data/normalized/` lo que `source` necesita de otras fuentes.
 
     Exige que cada dependencia haya validado: contra un `municipios` vacío,
-    la integridad referencial se saltaría en silencio.
+    la integridad referencial se saltaría en silencio. Y que sus filas sean las
+    del catálogo: si no, un build interrumpido reescribió los datos sin él.
     """
     dependencies = sorted(source.dependencies(registry))
     entries = {entry["dataset"]: entry for entry in catalog}
@@ -229,7 +230,31 @@ def _load_dependencies(
     for name in dependencies:
         if entries[name].get("source_mode") != "live":
             print(f"aviso: la dependencia {name} no está en live", file=sys.stderr)
-    return {name: pl.read_parquet(_parquet_path(name)) for name in dependencies}
+    frames = {name: pl.read_parquet(_parquet_path(name)) for name in dependencies}
+    for name, df in frames.items():
+        if df.height != entries[name].get("record_count"):
+            raise BuildError(
+                f"{name} no coincide con el catálogo (un build interrumpido). Corre:\n"
+                f"    python -m src.build_pipeline --only {name}"
+            )
+    return frames
+
+
+def _warn_dependents(source: Source, registry: dict[str, DatasetSpec]) -> None:
+    """Avisa qué datasets se validaron contra la versión anterior de `source`."""
+    rebuilt = {output.dataset for output in source.outputs}
+    dependents = [
+        output.dataset
+        for other in SOURCES
+        if other is not source and rebuilt & other.dependencies(registry)
+        for output in other.outputs
+    ]
+    if dependents:
+        print(
+            f"aviso: no se revalidaron los datasets que dependen de {', '.join(sorted(rebuilt))}: "
+            f"{', '.join(dependents)}. Lo hace el build completo.",
+            file=sys.stderr,
+        )
 
 
 def _build_source(
@@ -279,6 +304,7 @@ def build(only: str | None = None) -> list[dict[str, Any]]:
         dependencies = _load_dependencies(source, registry, catalog)
         entries, _ = _build_source(source, registry, dependencies)
         write_dataset_catalog(merge_catalog_entries(catalog, entries))
+        _warn_dependents(source, registry)
         return entries
 
     # Solo se retienen en memoria los datasets que otra fuente necesita.

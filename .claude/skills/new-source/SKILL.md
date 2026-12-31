@@ -81,6 +81,7 @@ No empieces una segunda mientras esta no pase `make check ONLY={dataset}`.
   "extractor": "src/extractors/{name}_extractor.py",
   "source_name": "...",
   "join_keys": ["..."],
+  "references": { "cod_mpio": "municipios" },
   "expected_record_count": 0,
   "outputs": {
     "parquet": "data/normalized/{dataset}.parquet",
@@ -95,6 +96,11 @@ No empieces una segunda mientras esta no pase `make check ONLY={dataset}`.
   "update_frequency_source": "Metadata 'Frecuencia de Actualización' del dataset en datos.gov.co (verificada AAAA-MM-DD)"
 }
 ```
+
+`references` dice contra qué datasets se validan los códigos: el build lo lee
+de aquí. Quítalo solo si la fuente no tiene códigos de otro dataset (p. ej. una
+serie nacional). `tests/registry/test_dataset_spec.py` falla si hay `cod_mpio` o
+`cod_dpto` en `join_keys` y falta su referencia.
 
 `update_frequency` es la frecuencia **declarada por la fuente** (en
 datos.gov.co: `GET /api/views/{id}.json` -> `metadata.custom_fields` ->

@@ -127,6 +127,7 @@ def bundle(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFac
         "dataset": "municipios",
         "validation_status": "ok",
         "source_mode": "live",
+        "record_count": 1,
         "origin": "release",
     }
     (path / "dataset_catalog.json").write_text(json.dumps({"datasets": [entry]}), "utf-8")
@@ -335,6 +336,29 @@ def test_only_rejects_a_dependency_whose_file_was_deleted(
     with pytest.raises(BuildError, match="Falta construir antes, o no validó: municipios"):
         build(only="municipios_geometria")
     assert pipeline == []
+
+
+def test_only_rejects_a_dependency_rewritten_by_an_interrupted_build(
+    pipeline: list[Any], normalized: Path
+) -> None:
+    build()
+    pipeline.clear()
+    # El build completo escribe los parquet uno a uno y el catálogo al final.
+    pl.DataFrame({"cod_mpio": ["05001", "11001"]}).write_parquet(normalized / "municipios.parquet")
+    with pytest.raises(BuildError, match="municipios no coincide con el catálogo"):
+        build(only="municipios_geometria")
+    assert pipeline == []
+
+
+def test_only_warns_about_dependents_that_were_not_revalidated(
+    pipeline: list[Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    build()
+    build(only="municipios")
+    err = capsys.readouterr().err
+    assert "dependen de municipios: municipios_geometria, infraestructura_poi." in err
+    build(only="infraestructura_poi")  # nadie depende de esta
+    assert capsys.readouterr().err == ""
 
 
 def test_only_warns_about_a_dependency_in_fallback(

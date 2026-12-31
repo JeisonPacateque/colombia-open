@@ -3,7 +3,7 @@
 Uso, desde la raíz del repo (siempre como módulo, nunca como script suelto,
 así `src` se resuelve como paquete sin manipular `sys.path`):
 
-    python -m src.build_pipeline                # todo (== `make build`)
+    python -m src.build_pipeline                # todas las fuentes (== `make build`)
     python -m src.build_pipeline --only macroeconomia_trm  # una fuente (== `make build ONLY=...`)
 
 `--only` es para trabajar en una fuente sin volver a descargar las demás:
@@ -182,7 +182,7 @@ def _seed_from_release() -> None:
             f"{NORMALIZED_DIR} tiene datos pero no catálogo (un build interrumpido). "
             "Termina el build completo, o borra esa carpeta para partir del último release."
         )
-    print("No hay catálogo local: se parte del bundle del último release.")
+    print("aviso: no hay catálogo local, se parte del bundle del último release.", file=sys.stderr)
     try:
         bundle = download_and_cache_bundle()
     except ColombiaOpenCacheError as exc:

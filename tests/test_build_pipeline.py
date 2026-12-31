@@ -249,13 +249,16 @@ def test_only_validates_against_normalized_references(
 
 
 def test_only_starts_from_the_release_bundle_in_a_fresh_clone(
-    pipeline: list[Any], bundle: Path, normalized: Path
+    pipeline: list[Any], bundle: Path, normalized: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     before = (bundle / "dataset_catalog.json").read_bytes()
     assert not normalized.exists()
 
     [entry] = build(only="municipios_geometria")
 
+    captured = capsys.readouterr()
+    assert "se parte del bundle del último release" in captured.err
+    assert captured.out == ""  # stdout queda solo para el resultado del build
     assert entry["validation_status"] == "ok"
     assert [name for name, _ in pipeline] == ["municipios_geometria"]
     result = _catalog(normalized)

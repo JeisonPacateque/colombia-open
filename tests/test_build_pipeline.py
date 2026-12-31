@@ -6,6 +6,7 @@ Sin red: los extractores son dobles que devuelven un DataFrame fijo.
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -45,30 +46,47 @@ def _extractor(
         def run(self, dry_run: bool = False, **kwargs: Any) -> ExtractionResult:
             calls.append((name, kwargs))
             # Reloj propio: dos builds seguidos caen en el mismo tick de Windows.
-            retrieved_at = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=next(clock))
+            tick = next(clock)
             return ExtractionResult(
-                name, df, name, "https://example.org", "live", _POLICY, retrieved_at=retrieved_at
+                name,
+                df.with_columns(corrida=pl.lit(tick)),  # cada extracción trae datos distintos
+                name,
+                "https://example.org",
+                "live",
+                _POLICY,
+                retrieved_at=datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=tick),
             )
 
     return Fake
 
 
+def _validate(
+    df: pl.DataFrame, metadata: Any = None, *, references: dict[str, set[str]] | None = None
+) -> ValidationResult:
+    orphans = [
+        code
+        for column, valid in (references or {}).items()
+        for code in df[column]
+        if code not in valid
+    ]
+    return ValidationResult(
+        "x", "error" if orphans else "ok", df.height, [f"huérfano {c}" for c in orphans]
+    )
+
+
 @pytest.fixture
-def pipeline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str, dict[str, Any]]]:
+def normalized(tmp_path: Path) -> Path:
+    """`data/normalized/` de un clon nuevo: la carpeta todavía no existe."""
+    return tmp_path / "data" / "normalized"
+
+
+@pytest.fixture
+def pipeline(monkeypatch: pytest.MonkeyPatch, normalized: Path) -> list[tuple[str, dict[str, Any]]]:
     """Tres fuentes: municipios, geometría (valida contra municipios) y POI
     (además recibe la geometría). Devuelve el registro de extracciones."""
     calls: list[tuple[str, dict[str, Any]]] = []
     df = pl.DataFrame({"cod_mpio": ["05001"]})
     clock = count()
-
-    def validate(
-        df: pl.DataFrame, metadata: Any = None, *, references: dict[str, set[str]] | None = None
-    ) -> ValidationResult:
-        valid = (references or {}).get("cod_mpio")
-        orphans = [] if valid is None else [c for c in df["cod_mpio"] if c not in valid]
-        return ValidationResult(
-            "x", "error" if orphans else "ok", df.height, [f"huérfano {c}" for c in orphans]
-        )
 
     names = ("municipios", "municipios_geometria", "infraestructura_poi")
     monkeypatch.setattr(
@@ -86,10 +104,10 @@ def pipeline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str,
         for name in names
     }
     monkeypatch.setattr(build_pipeline, "load_registry", lambda: registry)
-    monkeypatch.setattr(build_pipeline, "VALIDATORS", dict.fromkeys(names, validate))
-    monkeypatch.setattr(build_pipeline, "NORMALIZED_DIR", tmp_path)
-    monkeypatch.setattr(build_pipeline, "CATALOG_PATH", tmp_path / "dataset_catalog.json")
-    monkeypatch.setattr(catalog, "CATALOG_PATH", tmp_path / "dataset_catalog.json")
+    monkeypatch.setattr(build_pipeline, "VALIDATORS", dict.fromkeys(names, _validate))
+    monkeypatch.setattr(build_pipeline, "NORMALIZED_DIR", normalized)
+    monkeypatch.setattr(build_pipeline, "CATALOG_PATH", normalized / "dataset_catalog.json")
+    monkeypatch.setattr(catalog, "CATALOG_PATH", normalized / "dataset_catalog.json")
 
     def no_download() -> Path:
         raise AssertionError("no debería descargar el bundle")
@@ -116,9 +134,17 @@ def bundle(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFac
     return path
 
 
-def _catalog(tmp_path: Path) -> dict[str, dict[str, Any]]:
-    data = json.loads((tmp_path / "dataset_catalog.json").read_text("utf-8"))
+def _catalog(normalized: Path) -> dict[str, dict[str, Any]]:
+    data = json.loads((normalized / "dataset_catalog.json").read_text("utf-8"))
     return {entry["dataset"]: entry for entry in data["datasets"]}
+
+
+def _files(normalized: Path) -> dict[str, bytes]:
+    return {path.name: path.read_bytes() for path in normalized.iterdir()}
+
+
+def _changed(before: dict[str, bytes], after: dict[str, bytes]) -> set[str]:
+    return {name for name in before.keys() | after.keys() if before.get(name) != after.get(name)}
 
 
 def test_sources_cover_the_registry_exactly_once() -> None:
@@ -135,23 +161,24 @@ def test_sources_run_after_their_dependencies() -> None:
         built |= {output.dataset for output in source.outputs}
 
 
-def test_full_build_runs_every_source(pipeline: list[Any], tmp_path: Path) -> None:
-    entries = build()
+def test_full_build_runs_every_source(pipeline: list[Any], normalized: Path) -> None:
+    entries = build()  # `pipeline` hace fallar cualquier descarga del bundle
     order = ["municipios", "municipios_geometria", "infraestructura_poi"]
     assert [name for name, _ in pipeline] == order
     assert [entry["dataset"] for entry in entries] == order
-    assert list(_catalog(tmp_path)) == order
+    assert list(_catalog(normalized)) == order
     assert list(pipeline[2][1]) == ["municipios_geometria"]
 
 
-def test_only_updates_its_entry_and_keeps_the_rest(pipeline: list[Any], tmp_path: Path) -> None:
+def test_only_updates_its_entry_and_keeps_the_rest(pipeline: list[Any], normalized: Path) -> None:
     build()
-    before = _catalog(tmp_path)
+    before = _catalog(normalized)
+    files = _files(normalized)
     pipeline.clear()
 
     entries = build(only="municipios_geometria")
 
-    after = _catalog(tmp_path)
+    after = _catalog(normalized)
     assert [name for name, _ in pipeline] == ["municipios_geometria"]
     assert [entry["dataset"] for entry in entries] == ["municipios_geometria"]
     assert list(after) == list(before)
@@ -159,6 +186,47 @@ def test_only_updates_its_entry_and_keeps_the_rest(pipeline: list[Any], tmp_path
     assert after["infraestructura_poi"] == before["infraestructura_poi"]
     refreshed = "refreshed_at_utc"
     assert after["municipios_geometria"][refreshed] != before["municipios_geometria"][refreshed]
+    assert _changed(files, _files(normalized)) == {
+        "municipios_geometria.parquet",
+        "municipios_geometria.json",
+        "dataset_catalog.json",
+    }
+
+
+def test_only_rebuilds_every_output_of_a_shared_extractor(
+    pipeline: list[Any], normalized: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Como DIVIPOLA: `departamentos` y `municipios` salen de una sola extracción,
+    y `municipios` se valida contra los `departamentos` recién derivados."""
+    df = pl.DataFrame({"cod_dpto": ["05", "08"], "cod_mpio": ["05001", "08001"]})
+    outputs = (
+        Output("departamentos", derive=lambda df: df.head(1)),
+        Output("municipios", derive=lambda df: df.select("cod_dpto", "cod_mpio", "corrida")),
+    )
+    source = Source(_extractor("divipola", df, pipeline, count()), outputs)
+    registry = {
+        "departamentos": replace(load_registry()["departamentos"], references={}),
+        "municipios": replace(
+            load_registry()["municipios"], references={"cod_dpto": "departamentos"}
+        ),
+    }
+    monkeypatch.setattr(build_pipeline, "SOURCES", (source,))
+    monkeypatch.setattr(build_pipeline, "load_registry", lambda: registry)
+    monkeypatch.setattr(build_pipeline, "VALIDATORS", dict.fromkeys(registry, _validate))
+    build()
+    files = _files(normalized)
+    pipeline.clear()
+    # Contra este archivo viejo, `municipios` no tendría huérfanos.
+    df.select("cod_dpto").write_parquet(normalized / "departamentos.parquet")
+
+    entries = build(only="departamentos")
+
+    assert [name for name, _ in pipeline] == ["divipola"]
+    assert [(e["dataset"], e["record_count"], e["errors"]) for e in entries] == [
+        ("departamentos", 1, []),
+        ("municipios", 2, ["huérfano 08"]),
+    ]
+    assert _changed(files, _files(normalized)) == set(files)
 
 
 def test_only_passes_inputs_from_normalized(pipeline: list[Any]) -> None:
@@ -170,29 +238,50 @@ def test_only_passes_inputs_from_normalized(pipeline: list[Any]) -> None:
     assert kwargs["municipios_geometria"]["cod_mpio"].to_list() == ["05001"]
 
 
-def test_only_validates_against_normalized_references(pipeline: list[Any], tmp_path: Path) -> None:
+def test_only_validates_against_normalized_references(
+    pipeline: list[Any], normalized: Path
+) -> None:
     build()
-    pl.DataFrame({"cod_mpio": ["11001"]}).write_parquet(tmp_path / "municipios.parquet")
+    pl.DataFrame({"cod_mpio": ["11001"]}).write_parquet(normalized / "municipios.parquet")
     [entry] = build(only="municipios_geometria")
     assert entry["errors"] == ["huérfano 05001"]
 
 
 def test_only_starts_from_the_release_bundle_in_a_fresh_clone(
-    pipeline: list[Any], bundle: Path, tmp_path: Path
+    pipeline: list[Any], bundle: Path, normalized: Path
 ) -> None:
     before = (bundle / "dataset_catalog.json").read_bytes()
+    assert not normalized.exists()
 
     [entry] = build(only="municipios_geometria")
 
     assert entry["validation_status"] == "ok"
     assert [name for name, _ in pipeline] == ["municipios_geometria"]
-    result = _catalog(tmp_path)
+    result = _catalog(normalized)
     assert list(result) == ["municipios", "municipios_geometria"]
     assert result["municipios"]["origin"] == "release"
-    assert (tmp_path / "municipios.json").exists()
-    assert not (tmp_path / "_sha256.json").exists()
+    assert (normalized / "municipios.json").exists()
+    assert not (normalized / "_sha256.json").exists()
     # El caché de la librería no se toca: se copia, no se escribe encima.
     assert (bundle / "dataset_catalog.json").read_bytes() == before
+
+
+def test_interrupted_bundle_copy_leaves_no_catalog(
+    pipeline: list[Any], bundle: Path, normalized: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copyfile = shutil.copyfile
+
+    def interrupted(src: Path, dst: Path) -> None:
+        if src.name == "municipios.json":
+            raise OSError("disco lleno")
+        copyfile(src, dst)
+
+    monkeypatch.setattr(build_pipeline.shutil, "copyfile", interrupted)
+    with pytest.raises(OSError, match="disco lleno"):
+        build(only="municipios_geometria")
+    # Sin catálogo, la copia a medias no se toma por un build completo.
+    assert not (normalized / "dataset_catalog.json").exists()
+    assert pipeline == []
 
 
 def test_only_reports_a_bundle_that_cannot_be_downloaded(
@@ -207,11 +296,6 @@ def test_only_reports_a_bundle_that_cannot_be_downloaded(
     assert pipeline == []
 
 
-def test_full_build_never_uses_the_bundle(pipeline: list[Any]) -> None:
-    build()  # `pipeline` hace fallar cualquier descarga del bundle
-    assert len(pipeline) == 3
-
-
 def test_only_fails_before_extracting_if_a_dependency_is_missing(
     pipeline: list[Any], bundle: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -222,8 +306,8 @@ def test_only_fails_before_extracting_if_a_dependency_is_missing(
     assert pipeline == []
 
 
-def _edit_catalog(tmp_path: Path, dataset: str, **changes: Any) -> None:
-    path = tmp_path / "dataset_catalog.json"
+def _edit_catalog(normalized: Path, dataset: str, **changes: Any) -> None:
+    path = normalized / "dataset_catalog.json"
     data = json.loads(path.read_text("utf-8"))
     for entry in data["datasets"]:
         if entry["dataset"] == dataset:
@@ -232,29 +316,41 @@ def _edit_catalog(tmp_path: Path, dataset: str, **changes: Any) -> None:
 
 
 def test_only_rejects_a_dependency_that_did_not_validate(
-    pipeline: list[Any], tmp_path: Path
+    pipeline: list[Any], normalized: Path
 ) -> None:
     build()
     pipeline.clear()
-    _edit_catalog(tmp_path, "municipios", validation_status="error")
+    _edit_catalog(normalized, "municipios", validation_status="error")
     with pytest.raises(BuildError, match="no validó: municipios"):
         build(only="municipios_geometria")
     assert pipeline == []
 
 
-def test_only_warns_about_a_dependency_in_fallback(
-    pipeline: list[Any], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_only_rejects_a_dependency_whose_file_was_deleted(
+    pipeline: list[Any], normalized: Path
 ) -> None:
     build()
-    _edit_catalog(tmp_path, "municipios", source_mode="fallback")
+    pipeline.clear()
+    (normalized / "municipios.parquet").unlink()
+    with pytest.raises(BuildError, match="Falta construir antes, o no validó: municipios"):
+        build(only="municipios_geometria")
+    assert pipeline == []
+
+
+def test_only_warns_about_a_dependency_in_fallback(
+    pipeline: list[Any], normalized: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    build()
+    _edit_catalog(normalized, "municipios", source_mode="fallback")
     build(only="municipios_geometria")
     assert "municipios no está en live" in capsys.readouterr().err
 
 
 def test_only_does_not_overwrite_data_without_catalog(
-    pipeline: list[Any], bundle: Path, tmp_path: Path
+    pipeline: list[Any], bundle: Path, normalized: Path
 ) -> None:
-    local = tmp_path / "municipios.parquet"
+    normalized.mkdir(parents=True)
+    local = normalized / "municipios.parquet"
     pl.DataFrame({"cod_mpio": ["99999"]}).write_parquet(local)
     with pytest.raises(BuildError, match="build interrumpido"):
         build(only="municipios_geometria")
@@ -262,20 +358,22 @@ def test_only_does_not_overwrite_data_without_catalog(
     assert pipeline == []
 
 
+@pytest.mark.parametrize("content", ['{"datasets": [', "{}"], ids=["truncado", "sin-datasets"])
 def test_only_fails_before_extracting_if_the_catalog_is_corrupt(
-    pipeline: list[Any], tmp_path: Path
+    pipeline: list[Any], normalized: Path, content: str
 ) -> None:
-    (tmp_path / "dataset_catalog.json").write_text('{"datasets": [', "utf-8")
+    normalized.mkdir(parents=True)
+    (normalized / "dataset_catalog.json").write_text(content, "utf-8")
     with pytest.raises(BuildError, match="No se pudo leer"):
         build(only="municipios")
     assert pipeline == []
 
 
 def test_interrupted_catalog_write_keeps_the_previous_one(
-    pipeline: list[Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    pipeline: list[Any], normalized: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     build()
-    before = _catalog(tmp_path)
+    before = _catalog(normalized)
 
     def interrupted(*args: Any) -> None:
         raise OSError("interrumpido")
@@ -283,8 +381,8 @@ def test_interrupted_catalog_write_keeps_the_previous_one(
     monkeypatch.setattr(catalog.os, "replace", interrupted)
     with pytest.raises(OSError, match="interrumpido"):
         catalog.write_dataset_catalog([])
-    assert _catalog(tmp_path) == before
-    assert not list(tmp_path.glob(".*.tmp"))
+    assert _catalog(normalized) == before
+    assert not list(normalized.glob(".*.tmp"))
 
 
 def test_only_rejects_an_unknown_dataset(pipeline: list[Any]) -> None:
@@ -293,10 +391,25 @@ def test_only_rejects_an_unknown_dataset(pipeline: list[Any]) -> None:
     assert pipeline == []
 
 
-def test_only_fails_if_the_dataset_does_not_validate(pipeline: list[Any], tmp_path: Path) -> None:
+def test_main_prints_the_line_that_goes_in_the_pr(
+    pipeline: list[Any], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     build()
-    pl.DataFrame({"cod_mpio": ["11001"]}).write_parquet(tmp_path / "municipios.parquet")
+    result = ValidationResult("x", "ok", 1, warnings=["revisar"])
+    monkeypatch.setitem(build_pipeline.VALIDATORS, "municipios", lambda *_, **__: result)
+    assert main(["--only", "municipios"]) == 0
+    out = capsys.readouterr().out
+    assert out == "[OK ] municipios: 1 filas (live)\n    warning: revisar\n"
+
+
+def test_only_fails_if_the_dataset_does_not_validate(
+    pipeline: list[Any], normalized: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    build()
+    pl.DataFrame({"cod_mpio": ["11001"]}).write_parquet(normalized / "municipios.parquet")
     assert main(["--only", "municipios_geometria"]) == 1
+    out = capsys.readouterr().out
+    assert out == "[ERROR] municipios_geometria: 1 filas (live)\n    error: huérfano 05001\n"
 
 
 def test_merge_replaces_in_place_and_appends_new() -> None:

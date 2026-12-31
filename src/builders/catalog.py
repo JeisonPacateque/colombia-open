@@ -49,7 +49,8 @@ def read_dataset_catalog() -> list[dict[str, Any]]:
 
 
 def merge_catalog_entries(
-    current: list[dict[str, Any]], updated: list[dict[str, Any]]
+    current: list[dict[str, Any]],
+    updated: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     """Reemplaza en su lugar las entradas de `updated` y agrega al final las nuevas."""
     merged = {entry["dataset"]: entry for entry in current}

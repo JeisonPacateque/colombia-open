@@ -206,7 +206,9 @@ def _read_catalog() -> list[dict[str, Any]]:
 
 
 def _load_dependencies(
-    source: Source, registry: dict[str, DatasetSpec], catalog: list[dict[str, Any]]
+    source: Source,
+    registry: dict[str, DatasetSpec],
+    catalog: list[dict[str, Any]],
 ) -> dict[str, pl.DataFrame]:
     """Lee de `data/normalized/` lo que `source` necesita de otras fuentes.
 
@@ -258,7 +260,9 @@ def _warn_dependents(source: Source, registry: dict[str, DatasetSpec]) -> None:
 
 
 def _build_source(
-    source: Source, registry: dict[str, DatasetSpec], available: dict[str, pl.DataFrame]
+    source: Source,
+    registry: dict[str, DatasetSpec],
+    available: dict[str, pl.DataFrame],
 ) -> tuple[list[dict[str, Any]], dict[str, pl.DataFrame]]:
     """Extrae, valida y escribe una fuente. `available` trae sus dependencias.
 
